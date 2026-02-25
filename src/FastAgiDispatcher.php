@@ -26,8 +26,8 @@ final readonly class FastAgiDispatcher
      */
     public function handle(): void
     {
-        // PHPAGI defines class AGI in phpagi.php
-        $agi = new AGI;
+        // PHPAGI defines class Agi
+        $agi = new Agi;
 
         if ($this->logVerboseDump) {
             $agi->verbose(print_r($agi, true));
@@ -77,7 +77,7 @@ final readonly class FastAgiDispatcher
      * Reads the AGI-requested network script name.
      * In FastAGI, Asterisk sets "agi_network_script".
      */
-    private function getRequestedNetworkScript(AGI $agi): ?string
+    private function getRequestedNetworkScript(Agi $agi): ?string
     {
         // PHPAGI typically populates $agi->request with AGI environment
         // (e.g. $agi->request['agi_network_script'])
@@ -135,7 +135,7 @@ final readonly class FastAgiDispatcher
      * Drops privileges to the file owner/group using POSIX functions (if available).
      * Returns false if requested but not possible.
      */
-    private function lowerPrivilegesToFileOwner(AGI $agi, string $filePath): bool
+    private function lowerPrivilegesToFileOwner(Agi $agi, string $filePath): bool
     {
         // If POSIX functions aren’t available, fail closed if dropPrivileges is required
         $required = [
@@ -176,7 +176,7 @@ final readonly class FastAgiDispatcher
      * Logs to the Asterisk console/log if possible.
      * Falls back to error_log if conlog is unavailable.
      */
-    private function conlog(AGI $agi, string $message): void
+    private function conlog(Agi $agi, string $message): void
     {
         // phpagi has conlog(); if not, fallback
         if (method_exists($agi, 'conlog')) {

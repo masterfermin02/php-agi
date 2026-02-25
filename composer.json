@@ -31,19 +31,26 @@
   "scripts": {
     "lint": "pint",
     "refactor": "./vendor/bin/rector",
+    "stan": "./vendor/bin/phpstan analyze --memory-limit=512M",
     "test:lint": "pint --test",
-    "test:unit": "pest --parallel",
+    "test:unit": [
+      "pest tests/Unit --no-coverage",
+      "pest tests/Feature --no-coverage"
+    ],
     "test:refactor": "rector --dry-run",
+    "test:stan": "./vendor/bin/phpstan analyze --memory-limit=512M",
     "test": [
       "@test:unit",
       "@test:lint",
-      "@test:refactor"
+      "@test:refactor",
+      "@test:stan"
     ]
   },
   "require-dev": {
     "pestphp/pest": "^4.1",
     "rector/rector": "^2.3",
-    "laravel/pint": "^1.26"
+    "laravel/pint": "^1.26",
+    "phpstan/phpstan": "^2.1"
   },
   "config": {
     "allow-plugins": {

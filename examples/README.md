@@ -138,18 +138,19 @@ $config = [
 ```
 
 ### Database Operations
+
 ```php
 // Set a value
-$agi->database_put('family', 'key', 'value');
+$agi->databasePut('family', 'key', 'value');
 
 // Get a value
-$result = $agi->database_get('family', 'key');
+$result = $agi->databaseGet('family', 'key');
 if ($result['result'] == 1) {
     $value = $result['data'];
 }
 
 // Delete a value
-$agi->database_del('family', 'key');
+$agi->databaseDel('family', 'key');
 ```
 
 ### Setting Variables

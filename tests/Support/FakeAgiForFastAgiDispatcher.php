@@ -213,6 +213,7 @@ class FakeAgiForFastAgiDispatcher
 
 // Create a class alias so FastAgiDispatcher can use "new AGI" and get the Fake
 // Only create alias if real Agi class hasn't been loaded yet
+// (Note: Pest.php bootstrap loads the real Agi first, so this alias won't be created in tests)
 if (! class_exists('Fperdomo\\PhpAgi\\Agi', false)) {
     class_alias('Fperdomo\\PhpAgi\\FakeAgiForFastAgiDispatcher', 'Fperdomo\\PhpAgi\\Agi');
 }

@@ -149,11 +149,11 @@ class AgiAsteriskManager
                 $n = 3;
                 $c = count($msgarr_tmp) - 1;
                 $output = explode(': ', $msgarr_tmp[3] ?? '');
-                if (($output[1] ?? '') !== '' && ($output[1] ?? '') !== '0') {
+                if (isset($output[1]) && $output[1] !== '' && $output[1] !== '0') {
                     $data = $output[1];
                     while ($n++ < $c) {
                         $output = explode(': ', $msgarr_tmp[$n] ?? '');
-                        if (($output[1] ?? '') !== '' && ($output[1] ?? '') !== '0') {
+                        if (isset($output[1]) && $output[1] !== '' && $output[1] !== '0') {
                             $data .= "\n".$output[1];
                         }
                     }
@@ -687,7 +687,7 @@ class AgiAsteriskManager
      * @param  int  $penalty
      * @param  string  $memberName
      */
-    public function QueueAdd($queue, $interface, $penalty = 0, $memberName = false): array
+    public function QueueAdd($queue, $interface, $penalty = 0, string|false $memberName = false): array
     {
         $parameters = ['Queue' => $queue, 'Interface' => $interface];
         if ($penalty) {
@@ -1019,7 +1019,7 @@ class AgiAsteriskManager
             $handler = $this->event_handlers['*'];
         }
 
-        if (function_exists($handler)) {
+        if (is_string($handler) && function_exists($handler)) {
             $this->log('Execute handler '.$handler);
             $ret = $handler($e, $parameters, $this->server, $this->port);
         } elseif (is_array($handler)) {
