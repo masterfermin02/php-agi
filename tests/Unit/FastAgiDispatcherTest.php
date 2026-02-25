@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Load the AGI test double only for this test file.
 // FastAgiDispatcher instantiates "new AGI()" in the Fperdomo\PhpAgi namespace.
-if (! class_exists(Fperdomo\PhpAgi\AGI::class, false)) {
+if (! class_exists(Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher::class, false)) {
     require_once __DIR__.'/../Support/FakeAgiForFastAgiDispatcher.php';
 }
 
@@ -36,7 +36,7 @@ afterEach(function (): void {
     @rmdir($this->tmpBaseDir);
 
     // Ensure we don't leak prepared instances between tests.
-    Fperdomo\PhpAgi\AGI::$__nextInstance = null;
+    Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher::$__nextInstance = null;
 });
 
 it('refuses to dispatch when agi_network_script is missing', function (): void {
@@ -62,9 +62,9 @@ it('blocks path traversal outside baseDir', function (): void {
     $outsideMarker = $outsideDir.'/outside.marker';
     file_put_contents($outsideHandler, "<?php file_put_contents('".addslashes($outsideMarker)."', 'ran');");
 
-    $preparedAgi = new Fperdomo\PhpAgi\AGI;
+    $preparedAgi = new Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher;
     $preparedAgi->request['agi_network_script'] = '../'.basename($outsideDir).'/outside.php';
-    Fperdomo\PhpAgi\AGI::$__nextInstance = $preparedAgi;
+    Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher::$__nextInstance = $preparedAgi;
 
     ob_start();
     $dispatcher->handle();
@@ -84,9 +84,9 @@ it('blocks path traversal outside baseDir', function (): void {
 it('returns when handler does not exist', function (): void {
     $dispatcher = new FastAgiDispatcher(baseDir: $this->tmpBaseDir);
 
-    $preparedAgi = new Fperdomo\PhpAgi\AGI;
+    $preparedAgi = new Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher;
     $preparedAgi->request['agi_network_script'] = 'missing.php';
-    Fperdomo\PhpAgi\AGI::$__nextInstance = $preparedAgi;
+    Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher::$__nextInstance = $preparedAgi;
 
     ob_start();
     $dispatcher->handle();
@@ -115,9 +115,9 @@ PHP);
 
     $dispatcher = new FastAgiDispatcher(baseDir: $handlersDir);
 
-    $preparedAgi = new Fperdomo\PhpAgi\AGI;
+    $preparedAgi = new Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher;
     $preparedAgi->request['agi_network_script'] = 'hello.php';
-    Fperdomo\PhpAgi\AGI::$__nextInstance = $preparedAgi;
+    Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher::$__nextInstance = $preparedAgi;
 
     ob_start();
     $dispatcher->handle();

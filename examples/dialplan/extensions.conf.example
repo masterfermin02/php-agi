@@ -1,0 +1,201 @@
+; PHPAGI Dialplan Examples
+; 
+; This file contains example dialplan configurations for using PHPAGI scripts.
+; Copy relevant sections to your /etc/asterisk/extensions.conf file.
+
+; ============================================================================
+; AGI Script Examples
+; ============================================================================
+
+[phpagi-examples]
+
+; Simple AGI script execution
+exten => 100,1,NoOp(Simple AGI Example)
+ same => n,AGI(verbose.php)
+ same => n,Hangup()
+
+; Interactive Menu System
+exten => 101,1,NoOp(Interactive Menu)
+ same => n,AGI(interactive-menu.php)
+ same => n,NoOp(Menu choice: ${MENU_CHOICE})
+ same => n,Hangup()
+
+; Call Recording
+exten => 102,1,NoOp(Call Recording)
+ same => n,AGI(call-recording.php)
+ same => n,NoOp(Recording saved: ${RECORDING_FILE})
+ same => n,Hangup()
+
+; Database Lookup with Routing
+exten => 103,1,NoOp(Database Lookup)
+ same => n,AGI(database-lookup.php)
+ same => n,NoOp(Customer type: ${CUSTOMER_TYPE})
+ same => n,GotoIf($["${CUSTOMER_TYPE}" = "vip"]?vip:regular)
+ same => n(vip),Queue(vip-queue,t,,,${QUEUE_PRIORITY})
+ same => n,Hangup()
+ same => n(regular),Queue(support,t,,,${QUEUE_PRIORITY})
+ same => n,Hangup()
+
+; Complete Call Center Router
+exten => 104,1,NoOp(Call Center Router)
+ same => n,AGI(call-center-router.php)
+ same => n,NoOp(Department: ${DEPARTMENT}, Priority: ${QUEUE_PRIORITY})
+ same => n,GotoIf($["${GOTO_VOICEMAIL}" = "yes"]?voicemail)
+ same => n,GotoIf($["${QUEUE_NAME}" = ""]?operator)
+ same => n,Queue(${QUEUE_NAME},t,,,${QUEUE_PRIORITY})
+ same => n,Goto(operator)
+ same => n(voicemail),VoiceMail(1000@default,u)
+ same => n,Hangup()
+ same => n(operator),Dial(SIP/operator,30)
+ same => n,Hangup()
+
+; ============================================================================
+; FastAGI Examples
+; ============================================================================
+
+[fastagi-examples]
+
+; Simple FastAGI call
+exten => 200,1,NoOp(FastAGI Example)
+ same => n,FastAGI(agi://127.0.0.1:4573/your-script)
+ same => n,Hangup()
+
+; FastAGI with error handling
+exten => 201,1,NoOp(FastAGI with Fallback)
+ same => n,FastAGI(agi://127.0.0.1:4573/handler)
+ same => n,GotoIf($["${AGIEXITSTATUS}" = "SUCCESS"]?success:failed)
+ same => n(success),NoOp(FastAGI completed successfully)
+ same => n,Hangup()
+ same => n(failed),NoOp(FastAGI failed, using fallback)
+ same => n,Playback(an-error-has-occurred)
+ same => n,Hangup()
+
+; FastAGI to remote server
+exten => 202,1,NoOp(Remote FastAGI)
+ same => n,FastAGI(agi://fastagi.example.com:4573/handler)
+ same => n,Hangup()
+
+; ============================================================================
+; Mixed AGI and Dialplan
+; ============================================================================
+
+[mixed-examples]
+
+; Use AGI to set variables, then use in dialplan
+exten => 300,1,NoOp(Mixed AGI and Dialplan)
+ same => n,AGI(database-lookup.php)
+ same => n,Set(QUEUE=${QUEUE_NAME})
+ same => n,Set(PRIORITY=${QUEUE_PRIORITY})
+ same => n,NoOp(Routing to queue ${QUEUE} with priority ${PRIORITY})
+ same => n,Queue(${QUEUE},t,,,${PRIORITY})
+ same => n,Hangup()
+
+; Multiple AGI scripts in sequence
+exten => 301,1,NoOp(Multiple AGI Scripts)
+ same => n,AGI(database-lookup.php)        ; Lookup customer info
+ same => n,AGI(interactive-menu.php)       ; Present menu
+ same => n,AGI(call-recording.php)         ; Record if needed
+ same => n,Hangup()
+
+; Conditional AGI execution
+exten => 302,1,NoOp(Conditional AGI)
+ same => n,Set(HOUR=${STRFTIME(${EPOCH},,%H)})
+ same => n,GotoIf($[${HOUR} >= 9 & ${HOUR} < 17]?business:afterhours)
+ same => n(business),AGI(call-center-router.php)
+ same => n,Hangup()
+ same => n(afterhours),Playback(out-of-hours)
+ same => n,VoiceMail(1000@default,u)
+ same => n,Hangup()
+
+; ============================================================================
+; Advanced Patterns
+; ============================================================================
+
+[advanced-examples]
+
+; AGI with macro (legacy - use gosub in newer Asterisk)
+exten => 400,1,NoOp(AGI with Macro)
+ same => n,AGI(database-lookup.php)
+ same => n,Macro(queue-caller,${QUEUE_NAME},${QUEUE_PRIORITY})
+ same => n,Hangup()
+
+; AGI with GoSub (recommended)
+exten => 401,1,NoOp(AGI with GoSub)
+ same => n,AGI(database-lookup.php)
+ same => n,GoSub(queue-caller,s,1(${QUEUE_NAME},${QUEUE_PRIORITY}))
+ same => n,Hangup()
+
+; Error handling with AGI
+exten => 402,1,NoOp(AGI Error Handling)
+ same => n,AGI(call-center-router.php)
+ same => n,GotoIf($["${AGIEXITSTATUS}" = "SUCCESS"]?continue)
+ same => n,NoOp(AGI script failed!)
+ same => n,Playback(an-error-has-occurred)
+ same => n,Goto(operator)
+ same => n(continue),NoOp(AGI completed)
+ same => n,Goto(${DEPARTMENT})
+ same => n(operator),Dial(SIP/operator)
+ same => n,Hangup()
+
+; Pass arguments to AGI script
+exten => 403,1,NoOp(AGI with Arguments)
+ same => n,AGI(your-script.php,arg1,arg2,arg3)
+ same => n,Hangup()
+
+; DeadAGI for handling hangups
+exten => h,1,NoOp(Hangup Handler)
+ same => n,DeadAGI(cleanup-script.php)
+
+; ============================================================================
+; Queue Configuration Example (queues.conf snippet)
+; ============================================================================
+
+; [sales]
+; strategy = ringall
+; timeout = 30
+; retry = 5
+; wrapuptime = 15
+; autofill = yes
+; autopause = yes
+; maxlen = 0
+; 
+; [support]
+; strategy = leastrecent
+; timeout = 30
+; 
+; [vip-queue]
+; strategy = ringall
+; timeout = 20
+; wrapuptime = 5
+
+; ============================================================================
+; Notes
+; ============================================================================
+
+; 1. Make sure AGI scripts are executable:
+;    chmod +x /var/lib/asterisk/agi-bin/*.php
+
+; 2. Set proper ownership:
+;    chown asterisk:asterisk /var/lib/asterisk/agi-bin/*.php
+
+; 3. For FastAGI, ensure the server is running:
+;    php /path/to/fastagi/server.php
+
+; 4. Enable AGI debugging in Asterisk:
+;    asterisk -rx "agi set debug on"
+
+; 5. Check AGI script output:
+;    asterisk -rvvvvv
+
+; 6. Variables set by AGI scripts are available in dialplan:
+;    ${VARIABLE_NAME}
+
+; 7. Common AGI variables to check after script execution:
+;    ${AGIEXITSTATUS} - SUCCESS or FAILURE
+;    Any custom variables set by your script
+
+; 8. Security considerations:
+;    - Never pass sensitive data as AGI arguments (visible in logs)
+;    - Use environment variables or config files for credentials
+;    - Validate all input in AGI scripts
+;    - Set proper file permissions (750 recommended)

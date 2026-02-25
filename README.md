@@ -11,6 +11,7 @@ Table of Contents
   - AGI script
   - FastAGI
   - Asterisk Manager (AMI)
+- Examples
 - Directory layout
 - Contributing
 - License
@@ -97,6 +98,16 @@ In `extensions.conf`:
 exten => 123,1,AGI(your-script.php)
 exten => 123,n,Hangup()
 ```
+
+#### More AGI Examples
+
+See the `examples/agi/` directory for more comprehensive examples:
+
+- **[interactive-menu.php](examples/agi/interactive-menu.php)** - Interactive IVR menu with DTMF input
+- **[call-recording.php](examples/agi/call-recording.php)** - Recording caller messages and storing metadata
+- **[database-lookup.php](examples/agi/database-lookup.php)** - Using Asterisk database for caller lookups
+- **[call-center-router.php](examples/agi/call-center-router.php)** - Complete call center routing with VIP detection, multi-level menus, and statistics
+- **[verbose.php](examples/agi/verbose.php)** - Simple verbose logging example
 
 ## Production quickstart (AGI)
 
@@ -200,6 +211,10 @@ Configure Asterisk to use FastAGI in `extensions.conf`:
 exten => 123,1,FastAGI(agi://your.server.ip:4573/your-script)
 ```
 
+#### FastAGI Example
+
+See **[examples/fastagi/server.php](examples/fastagi/server.php)** for a complete FastAGI server implementation with example handlers.
+
 ### Asterisk Manager (AMI)
 
 Use the AgiAsteriskManager class to connect to Asterisk's management interface to receive events or take actions programmatically.
@@ -251,6 +266,78 @@ export AMI_HOST="127.0.0.1"
 export AMI_PORT="5038"
 export AMI_USER="admin"
 export AMI_SECRET="your-secret-password"
+```
+
+#### More AMI Examples
+
+See the `examples/ami/` directory for more comprehensive examples:
+
+- **[ping.php](examples/ami/ping.php)** - Simple AMI connection and ping test
+- **[originate-call.php](examples/ami/originate-call.php)** - Originating outbound calls programmatically
+- **[monitor-events.php](examples/ami/monitor-events.php)** - Real-time event monitoring with event handlers
+
+## Examples
+
+The `examples/` directory contains practical, ready-to-use examples demonstrating various PHPAGI features:
+
+### AGI Examples (`examples/agi/`)
+
+| Example | Description |
+|---------|-------------|
+| [interactive-menu.php](examples/agi/interactive-menu.php) | Interactive IVR menu system with DTMF input handling |
+| [call-recording.php](examples/agi/call-recording.php) | Record caller messages and store metadata in Asterisk database |
+| [database-lookup.php](examples/agi/database-lookup.php) | Lookup caller information using Asterisk database (AstDB) |
+| [call-center-router.php](examples/agi/call-center-router.php) | Complete call center with VIP detection, queues, and statistics |
+| [verbose.php](examples/agi/verbose.php) | Simple verbose logging demonstration |
+| [hello.php](examples/agi/hello.php) | Minimal low-level AGI implementation without using PHPAGI class |
+
+### AMI Examples (`examples/ami/`)
+
+| Example | Description |
+|---------|-------------|
+| [ping.php](examples/ami/ping.php) | Simple AMI connection test using Ping action |
+| [originate-call.php](examples/ami/originate-call.php) | Originate outbound calls programmatically with custom variables |
+| [monitor-events.php](examples/ami/monitor-events.php) | Real-time event monitoring with custom event handlers |
+
+### FastAGI Examples (`examples/fastagi/`)
+
+| Example | Description |
+|---------|-------------|
+| [server.php](examples/fastagi/server.php) | Complete FastAGI server implementation |
+| [handlers/your-script.php](examples/fastagi/handlers/your-script.php) | Example FastAGI handler script |
+
+### Running the Examples
+
+**AGI Examples:**
+```bash
+# Make executable
+chmod +x examples/agi/interactive-menu.php
+
+# Copy to Asterisk AGI directory
+cp examples/agi/interactive-menu.php /var/lib/asterisk/agi-bin/
+
+# Add to extensions.conf
+# exten => 123,1,AGI(interactive-menu.php)
+```
+
+**AMI Examples:**
+```bash
+# Set environment variables
+export AMI_HOST="127.0.0.1"
+export AMI_USER="admin"
+export AMI_SECRET="your-secret"
+
+# Run the example
+php examples/ami/ping.php
+```
+
+**FastAGI Examples:**
+```bash
+# Start the FastAGI server
+php examples/fastagi/server.php
+
+# In extensions.conf:
+# exten => 123,1,FastAGI(agi://127.0.0.1:4573/your-script)
 ```
 
 ## Directory layout

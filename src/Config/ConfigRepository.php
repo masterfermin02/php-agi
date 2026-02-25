@@ -27,12 +27,12 @@ final readonly class ConfigRepository
     {
         $base = IniConfigLoader::load($this->configPath);
 
-        $phpagi = PhpAgiConfig::fromArray(array_merge($base['phpagi'] ?? [], $overrides));
+        $phpAgiConfig = PhpAgiConfig::fromArray(array_merge($base['phpagi'] ?? [], $overrides));
         $ttsConfig = TtsConfig::fromSections($base['festival'] ?? [], $base['cepstral'] ?? []);
 
         // Backward-compat section arrays
         $config = $base;
-        $config['phpagi'] = $phpagi->toArray();
+        $config['phpagi'] = $phpAgiConfig->toArray();
 
         // Resolve missing binaries via $which (which is Agi::which)
         if (($ttsConfig->festivalText2Wave ?? '') === '' && $which !== null) {

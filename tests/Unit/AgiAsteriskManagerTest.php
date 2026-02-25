@@ -1,7 +1,12 @@
 <?php
 
-use Fperdomo\PhpAgi\Agi;
+// Load the AGI test double
+if (! class_exists(Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher::class, false)) {
+    require_once __DIR__.'/../Support/FakeAgiForFastAgiDispatcher.php';
+}
+
 use Fperdomo\PhpAgi\AgiAsteriskManager;
+use Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher;
 
 describe('AgiAsteriskManager', function () {
     it('initializes with default config', function () {
@@ -47,7 +52,7 @@ describe('AgiAsteriskManager', function () {
     it('can set pagi reference', function () {
         $manager = new AgiAsteriskManager;
 
-        $agi = new class extends Agi
+        $agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -59,7 +64,7 @@ describe('AgiAsteriskManager', function () {
         $manager->setPagi($agi);
 
         expect($manager->pagi)->not->toBeNull()
-            ->and($manager->pagi)->toBeInstanceOf(Agi::class);
+            ->and($manager->pagi)->toBeInstanceOf(FakeAgiForFastAgiDispatcher::class);
     });
 
     it('initializes config from file if exists', function () {

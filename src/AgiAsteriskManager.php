@@ -42,7 +42,7 @@ class AgiAsteriskManager
     /**
      * Parent AGI
      */
-    public ?Agi $pagi = null;
+    public mixed $pagi = null;
 
     /**
      * Event Handlers
@@ -69,7 +69,7 @@ class AgiAsteriskManager
         $this->config = $configRepository->buildAsManagerConfig($optConfig);
     }
 
-    public function setPagi(Agi &$agi): void
+    public function setPagi(mixed &$agi): void
     {
         $this->pagi = $agi;
     }

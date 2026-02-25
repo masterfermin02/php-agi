@@ -1,7 +1,12 @@
 <?php
 
-use Fperdomo\PhpAgi\Agi;
+// Load the AGI test double
+if (! class_exists(Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher::class, false)) {
+    require_once __DIR__.'/../Support/FakeAgiForFastAgiDispatcher.php';
+}
+
 use Fperdomo\PhpAgi\Constants;
+use Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher;
 
 describe('Agi', function () {
     beforeEach(function () {
@@ -17,7 +22,7 @@ describe('Agi', function () {
     });
 
     it('initializes with default config', function () {
-        $agi = new class extends Agi
+        $agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -38,7 +43,7 @@ describe('Agi', function () {
     });
 
     it('sets option delimiter correctly', function () {
-        $agi = new class extends Agi
+        $agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -52,7 +57,7 @@ describe('Agi', function () {
     });
 
     it('can access public properties', function () {
-        $agi = new class extends Agi
+        $agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -72,7 +77,7 @@ describe('Agi', function () {
 
 describe('Agi Commands', function () {
     beforeEach(function () {
-        $this->agi = new class extends Agi
+        $this->agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -108,7 +113,7 @@ describe('Agi Commands', function () {
     });
 
     it('calls channel_status with channel parameter', function () {
-        $this->agi = new class extends Agi
+        $this->agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -170,7 +175,7 @@ describe('Agi Commands', function () {
     });
 
     it('escapes newlines in database_put', function () {
-        $this->agi = new class extends Agi
+        $this->agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -230,7 +235,7 @@ describe('Agi Commands', function () {
     });
 
     it('calls exec with array options', function () {
-        $this->agi = new class extends Agi
+        $this->agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -286,7 +291,7 @@ describe('Agi Commands', function () {
 
 describe('Agi channel_status states', function () {
     it('returns correct data for DOWN state', function () {
-        $agi = new class extends Agi
+        $agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -310,7 +315,7 @@ describe('Agi channel_status states', function () {
     });
 
     it('returns correct data for UP state', function () {
-        $agi = new class extends Agi
+        $agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -334,7 +339,7 @@ describe('Agi channel_status states', function () {
     });
 
     it('returns correct data for BUSY state', function () {
-        $agi = new class extends Agi
+        $agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {
@@ -358,7 +363,7 @@ describe('Agi channel_status states', function () {
     });
 
     it('returns correct data for RINGING state', function () {
-        $agi = new class extends Agi
+        $agi = new class extends FakeAgiForFastAgiDispatcher
         {
             public function __construct()
             {

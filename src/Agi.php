@@ -41,16 +41,16 @@ class Agi
      * Constructor
      *
      * @param  string|null  $config  is the name of the config file to parse
-     * @param  array  $optconfig  is an array of configuration vars and vals, stuffed into $this->config['phpagi']
+     * @param  array  $optConfig  is an array of configuration vars and vals, stuffed into $this->config['phpagi']
      */
     public function __construct(
         ?string $config = null,
-        array $optconfig = []
+        array $optConfig = []
     ) {
         // load + normalize config (backward-compatible array shape)
         $configRepository = new ConfigRepository($config);
         $this->config = $configRepository->buildAgiConfig(
-            overrides: $optconfig,
+            overrides: $optConfig,
             which: $this->which(...),
         );
 
@@ -61,7 +61,7 @@ class Agi
         $this->out = defined('STDOUT') ? STDOUT : fopen('php://stdout', 'w');
 
         // initialize error handler
-        if (($this->config['phpagi']['error_handler'] ?? true) == true) {
+        if (($this->config['phpagi']['error_handler'] ?? true)) {
             set_error_handler(AgiError::handler(...));
             global $phpagi_error_handler_email;
             $phpagi_error_handler_email = $this->config['phpagi']['admin'] ?? null;
