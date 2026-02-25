@@ -10,13 +10,27 @@ composer require fperdomo/php-agi
 
 ## 2. Choose Your Example
 
+### Important: Autoload Path Configuration
+
+When deploying AGI scripts to `/var/lib/asterisk/agi-bin/`, you must ensure the autoload path is correct. The example scripts include automatic path detection that works in both development and deployment scenarios.
+
+If you encounter "Class not found" errors, verify the autoload path in your script points to your project's `vendor/autoload.php` file.
+
 ### Option A: Simple AGI Script (Recommended for beginners)
 
 Copy an example to test:
 ```bash
+# Copy the script
 cp vendor/fperdomo/php-agi/examples/agi/verbose.php /var/lib/asterisk/agi-bin/
+
+# Make it executable
 chmod +x /var/lib/asterisk/agi-bin/verbose.php
 chown asterisk:asterisk /var/lib/asterisk/agi-bin/verbose.php
+
+# IMPORTANT: The example scripts include automatic autoload path detection
+# If you're using a custom installation path, verify the autoload works:
+php /var/lib/asterisk/agi-bin/verbose.php <<< "agi_request: test" 2>&1 | head -1
+# Should output: beforeafter (without errors)
 ```
 
 Add to `/etc/asterisk/extensions.conf`:
@@ -85,7 +99,17 @@ Create `my-first-agi.php`:
 
 declare(strict_types=1);
 
-require 'vendor/autoload.php';
+foreach ([
+    __DIR__.'/../../vendor/autoload.php',
+    __DIR__.'/../../../autoload.php',
+    __DIR__.'/../../autoload.php',
+    __DIR__.'/../autoload.php',
+] as $autoloadFile) {
+    if (file_exists($autoloadFile)) {
+        require $autoloadFile;
+        break;
+    }
+}
 
 use Fperdomo\PhpAgi\Agi;
 
@@ -160,9 +184,32 @@ chown asterisk:asterisk /var/lib/asterisk/agi-bin/your-script.php
 ```
 
 **"Class not found"**
-- Ensure Composer autoload is included: `require 'vendor/autoload.php';`
+- Ensure Composer autoload is included with correct path
+- When copying scripts to `/var/lib/asterisk/agi-bin/`, update the autoload path:
+```php
+// Use one of these patterns:
+require '/path/to/your/project/vendor/autoload.php';
+// OR let the script find it automatically (recommended):
+foreach ([
+    __DIR__.'/../../vendor/autoload.php',
+    __DIR__.'/../../../autoload.php',
+    __DIR__.'/../../autoload.php',
+    __DIR__.'/../autoload.php',
+] as $file) {
+    if (file_exists($file)) {
+        require $file;
+        break;
+    }
+}
+```
 - Check that the vendor directory exists
 - Run `composer install` if needed
+
+**"AGI Error: trim(): Argument #1 ($string) must be of type string, false given"**
+- This error occurs when the script doesn't receive proper AGI input from Asterisk
+- Make sure the script is called from Asterisk dialplan, not directly from command line
+- Verify Asterisk is properly configured to execute AGI scripts
+- Check AGI debugging output: `asterisk -rx "agi set debug on"`
 
 **Script runs but nothing happens**
 - Check Asterisk console for AGI output

@@ -3,7 +3,17 @@
 
 declare(strict_types=1);
 
-require 'vendor/autoload.php';
+foreach ([
+    __DIR__.'/../../vendor/autoload.php',
+    __DIR__.'/../../../autoload.php',
+    __DIR__.'/../../autoload.php',
+    __DIR__.'/../autoload.php',
+] as $autoloadFile) {
+    if (file_exists($autoloadFile)) {
+        require $autoloadFile;
+        break;
+    }
+}
 
 use Fperdomo\PhpAgi\Agi;
 

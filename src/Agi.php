@@ -27,12 +27,11 @@ class Agi
     // Asterisk Manager
     public ?AgiAsteriskManager $asmanager = null;
 
-    // Input/Output/Audio streams (resources) — cannot type as 'resource' in property
-    private $in;
+    private readonly mixed $in;
 
-    private $out;
+    private readonly mixed $out;
 
-    public $audio;
+    public mixed $audio;
 
     // Application option delimiter
     public string $option_delim = ',';
@@ -73,8 +72,14 @@ class Agi
 
         // read the request
         $str = fgets($this->in);
-        while ($str != "\n") {
-            $this->request[substr($str, 0, strpos($str, ':'))] = trim(substr($str, strpos($str, ':') + 1));
+        while ($str !== false && $str !== "\n") {
+            $colonPos = strpos($str, ':');
+            if ($colonPos !== false) {
+                $key = substr($str, 0, $colonPos);
+                $value = substr($str, $colonPos + 1);
+                $this->request[$key] = trim($value);
+            }
+
             $str = fgets($this->in);
         }
 
@@ -1543,14 +1548,14 @@ class Agi
 
         fflush($this->out);
 
-        // Read result.  Occasionally, a command return a string followed by an extra new line.
-        // When this happens, our script will ignore the new line, but it will still in the
-        // buffer.  So, if we get a blank line, it is probably the result of a previous
-        // command.  We read until we get a valid result or asterisk hangs up.  One offending
-        // command is SEND TEXT.
         $count = 0;
         do {
-            $str = trim(fgets($this->in, 4096));
+            $line = fgets($this->in, 4096);
+            if ($line === false) {
+                return $broken;
+            }
+
+            $str = trim($line);
         } while ($str === '' && $count++ < 5);
 
         if ($count >= 5) {
@@ -1562,14 +1567,14 @@ class Agi
         $ret['code'] = substr($str, 0, 3);
         $str = trim(substr($str, 3));
 
-        if ($str[0] == '-') { // we have a multiline response!
+        if ($str[0] == '-') {
             $count = 0;
             $str = substr($str, 1)."\n";
             $line = fgets($this->in, 4096);
-            while (substr($line, 0, 3) != $ret['code'] && $count < 5) {
+            while ($line !== false && substr($line, 0, 3) != $ret['code'] && $count < 5) {
                 $str .= $line;
                 $line = fgets($this->in, 4096);
-                $count = (trim($line) === '') ? $count + 1 : 0;
+                $count = ($line !== false && trim($line) === '') ? $count + 1 : 0;
             }
 
             if ($count >= 5) {
