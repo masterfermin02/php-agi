@@ -48,6 +48,13 @@
       "@test:stan",
       "@test:type-coverage",
       "@test:coverage"
+    ],
+    "star": "@php -r \"echo PHP_EOL.'  ⭐  If php-agi helps you, please star the repo: https://github.com/masterfermin02/php-agi'.PHP_EOL.PHP_EOL;\"",
+    "post-install-cmd": [
+      "@star"
+    ],
+    "post-update-cmd": [
+      "@star"
     ]
   },
   "require-dev": {
