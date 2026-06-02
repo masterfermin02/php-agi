@@ -8,17 +8,23 @@ final readonly class FastAgiDispatcher
 {
     private string $baseDir;
 
+    /** @var \Closure(): Agi */
+    private \Closure $agiFactory;
+
     /**
      * @param  string  $baseDir  Directory where handler scripts are allowed (e.g. /var/lib/asterisk/agi-bin/fastagi-handlers)
      * @param  bool  $dropPrivileges  If true, attempts to setuid/setgid to the handler script owner/group (requires POSIX)
      * @param  bool  $logVerboseDump  If true, logs a debug dump of the AGI instance (noisy; avoid in prod)
+     * @param  (\Closure(): Agi)|null  $agiFactory  Factory used to build the AGI instance; defaults to `new Agi`. Exists as a testing seam so the dispatcher can be exercised without a real Asterisk STDIN stream.
      */
     public function __construct(
         string $baseDir,
         private bool $dropPrivileges = false,
-        private bool $logVerboseDump = false
+        private bool $logVerboseDump = false,
+        ?\Closure $agiFactory = null,
     ) {
         $this->baseDir = rtrim($baseDir, DIRECTORY_SEPARATOR);
+        $this->agiFactory = $agiFactory ?? static fn (): Agi => new Agi;
     }
 
     /**
@@ -26,8 +32,8 @@ final readonly class FastAgiDispatcher
      */
     public function handle(): void
     {
-        // PHPAGI defines class Agi
-        $agi = new Agi;
+        // PHPAGI defines class Agi; the factory defaults to `new Agi` in production.
+        $agi = ($this->agiFactory)();
 
         if ($this->logVerboseDump) {
             $agi->verbose(print_r($agi, true));

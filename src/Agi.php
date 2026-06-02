@@ -72,11 +72,7 @@ class Agi
         $this->make_folder($this->config['phpagi']['tempdir']);
 
         // read the request
-        $str = fgets($this->in);
-        while ($str != "\n") {
-            $this->request[substr($str, 0, strpos($str, ':'))] = trim(substr($str, strpos($str, ':') + 1));
-            $str = fgets($this->in);
-        }
+        $this->request = $this->readRequest($this->in);
 
         // open audio if eagi detected
         if (($this->request['agi_enhanced'] ?? '') == '1.0') {
@@ -98,6 +94,36 @@ class Agi
         $this->conlog(print_r($this->request, true));
         $this->conlog('PHPAGI internal configuration:');
         $this->conlog(print_r($this->config, true));
+    }
+
+    /**
+     * Read the AGI request headers from the given stream.
+     *
+     * Headers are "key: value" lines terminated by a blank line ("\n").
+     * Safe on EOF / no input: fgets() returning false stops the loop cleanly
+     * (no TypeError). Lines without ':' are skipped. Keys are NOT trimmed;
+     * values ARE trimmed (byte-identical to the legacy substr/strpos behavior).
+     *
+     * @param  resource  $stream
+     * @return array<string, string>
+     *
+     * @internal
+     */
+    protected function readRequest($stream): array
+    {
+        $request = [];
+
+        $str = fgets($stream);
+        while ($str !== false && $str !== "\n") {
+            $pos = strpos($str, ':');
+            if ($pos !== false) {
+                $request[substr($str, 0, $pos)] = trim(substr($str, $pos + 1));
+            }
+
+            $str = fgets($stream);
+        }
+
+        return $request;
     }
 
     // *********************************************************************************************************
@@ -1941,7 +1967,12 @@ class Agi
         // command is SEND TEXT.
         $count = 0;
         do {
-            $str = trim(fgets($this->in, 4096));
+            $line = fgets($this->in, 4096);
+            if ($line === false) { // EOF / channel closed (e.g. run outside Asterisk)
+                return $broken;
+            }
+
+            $str = trim($line);
         } while ($str === '' && $count++ < 5);
 
         if ($count >= 5) {
@@ -1957,9 +1988,17 @@ class Agi
             $count = 0;
             $str = substr($str, 1)."\n";
             $line = fgets($this->in, 4096);
+            if ($line === false) { // channel closed mid multiline response
+                return $broken;
+            }
+
             while (substr($line, 0, 3) != $ret['code'] && $count < 5) {
                 $str .= $line;
                 $line = fgets($this->in, 4096);
+                if ($line === false) {
+                    return $broken;
+                }
+
                 $count = (trim($line) === '') ? $count + 1 : 0;
             }
 
