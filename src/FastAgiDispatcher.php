@@ -162,7 +162,7 @@ final readonly class FastAgiDispatcher
         $owner = @fileowner($filePath);
         $group = @filegroup($filePath);
 
-        if (! is_int($owner) || $owner < 0 || ! is_int($group) || $group < 0) {
+        if (! is_int($owner) || ! is_int($group)) {
             $this->conlog($agi, sprintf('Cannot determine owner/group for %s; cannot drop privileges.', $filePath));
 
             return false;
@@ -179,18 +179,10 @@ final readonly class FastAgiDispatcher
     }
 
     /**
-     * Logs to the Asterisk console/log if possible.
-     * Falls back to error_log if conlog is unavailable.
+     * Logs to the Asterisk console/log via the AGI instance.
      */
     private function conlog(Agi $agi, string $message): void
     {
-        // phpagi has conlog(); if not, fallback
-        if (method_exists($agi, 'conlog')) {
-            $agi->conlog($message);
-
-            return;
-        }
-
-        error_log('[FastAgiDispatcher] '.$message);
+        $agi->conlog($message);
     }
 }

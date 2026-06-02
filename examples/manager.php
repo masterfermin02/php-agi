@@ -32,7 +32,7 @@ try {
         echo "Failed to connect to Asterisk Manager Interface\n";
         exit(1);
     }
-} catch (\Throwable $e) {
+} catch (Throwable $e) {
     error_log('AMI Error: '.$e->getMessage());
     echo 'AMI Error: '.$e->getMessage();
     exit(1);

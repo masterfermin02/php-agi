@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use Fperdomo\PhpAgi\AgiAsteriskManager;
+
 /**
  * Tests for remaining AGI methods: TDD, text input, utilities, and fastpass methods
  * (TDD - written before PSR-12 refactoring).
@@ -131,7 +133,7 @@ describe('new_AsteriskManager', function () {
 
         $manager = $agi->new_AsteriskManager();
 
-        expect($manager)->toBeInstanceOf(\Fperdomo\PhpAgi\AgiAsteriskManager::class);
+        expect($manager)->toBeInstanceOf(AgiAsteriskManager::class);
     });
 
     it('sets up bidirectional reference', function () {

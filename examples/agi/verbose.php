@@ -14,7 +14,7 @@ try {
     $agi->verbose('loaded');
 
     exit(0);
-} catch (\Throwable $e) {
+} catch (Throwable $e) {
     // Log errors to stderr for debugging
     error_log('AGI Error: '.$e->getMessage());
     exit(1);

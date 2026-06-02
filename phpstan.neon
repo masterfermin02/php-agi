@@ -2,14 +2,4 @@ parameters:
     level: 5
     paths:
         - src
-    excludePaths:
-        - src/Facade/AgiError.php
-    ignoreErrors:
-        # Allow invalid PHPDoc for now (will fix gradually)
-        - '#PHPDoc tag @return has invalid value#'
-        # FastAgiDispatcher: known function_exists and method_exists checks
-        - '#Call to function function_exists\(\) with .+ will always evaluate to true#'
-        - '#Call to function method_exists\(\) .+ will always evaluate to true#'
-        # fileowner/filegroup can return false, PHPStan is being overly strict
-        - '#Comparison operation "<" .+ is always false#'
     tmpDir: var/phpstan

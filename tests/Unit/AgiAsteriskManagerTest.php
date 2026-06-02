@@ -1,7 +1,7 @@
 <?php
 
 // Load the AGI test double
-if (! class_exists(Fperdomo\PhpAgi\FakeAgiForFastAgiDispatcher::class, false)) {
+if (! class_exists(FakeAgiForFastAgiDispatcher::class, false)) {
     require_once __DIR__.'/../Support/FakeAgiForFastAgiDispatcher.php';
 }
 

@@ -76,7 +76,7 @@ class AgiError
             $ret = '';
             for ($i = 0; $i < strlen($messageBody); $i++) {
                 $c = ord($messageBody[$i]);
-                if (in_array($c, [10, 13, 9])) {
+                if (in_array($c, [10, 13, 9], true)) {
                     $ret .= $messageBody[$i];
                 } elseif ($c < 16) {
                     $ret .= '\\x0'.dechex($c);

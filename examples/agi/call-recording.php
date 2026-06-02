@@ -69,7 +69,7 @@ try {
 
     exit(0);
 
-} catch (\Throwable $e) {
+} catch (Throwable $e) {
     error_log('AGI Error: '.$e->getMessage());
     exit(1);
 }

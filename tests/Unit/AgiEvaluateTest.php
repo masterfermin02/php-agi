@@ -11,7 +11,10 @@ use Fperdomo\PhpAgi\Agi;
  */
 class EvaluateProbe extends Agi
 {
-    public function __construct() {}
+    public function __construct()
+    {
+        $this->config = ['phpagi' => ['debug' => false]];
+    }
 
     /**
      * @param  resource  $in
@@ -88,5 +91,74 @@ describe('Agi::evaluate', function () {
 
         expect($result['code'])->toBe('200')
             ->and($result['result'])->toBe('0');
+    });
+
+    it('returns broken when the command cannot be written to the channel', function () {
+        // A read-only out stream makes fwrite() fail.
+        $this->probe->bindStreams(evaluateStream("200 result=1\n"), fopen('php://memory', 'r'));
+
+        expect($this->probe->evaluate('ANSWER'))
+            ->toBe(['code' => 500, 'result' => -1, 'data' => '']);
+    });
+
+    it('returns broken after five consecutive blank lines', function () {
+        $this->probe->bindStreams(evaluateStream("\n\n\n\n\n\n"), $this->out);
+
+        expect($this->probe->evaluate('ANSWER'))
+            ->toBe(['code' => 500, 'result' => -1, 'data' => '']);
+    });
+
+    it('parses a multiline response', function () {
+        $this->probe->bindStreams(evaluateStream("200-first line\nsecond line\n200 result=1\n"), $this->out);
+
+        $result = $this->probe->evaluate('GET FULL VARIABLE x');
+
+        expect($result['code'])->toBe('200');
+    });
+
+    it('records data and conlogs on a non-OK response code', function () {
+        $this->probe->bindStreams(evaluateStream("510 Invalid or unknown command\n"), $this->out);
+
+        $result = $this->probe->evaluate('BOGUS');
+
+        expect($result['code'])->toBe('510')
+            ->and($result['data'])->toContain('Invalid');
+    });
+
+    it('parses result, key=value, parenthesised and plain tokens in an OK response', function () {
+        $this->probe->bindStreams(
+            evaluateStream("200 result=1 endpos=5 (some data) trailing\n"),
+            $this->out
+        );
+
+        $result = $this->probe->evaluate('STREAM FILE x "#"');
+
+        expect($result['result'])->toBe('1')
+            ->and($result['endpos'])->toBe('5')
+            ->and($result['data'])->toContain('some')
+            ->and($result['data'])->toContain('trailing');
+    });
+
+    it('returns broken when the channel closes inside a multiline response', function () {
+        // Multiline starts but EOF arrives before the terminating code line.
+        $this->probe->bindStreams(evaluateStream("200-a\nb\n"), $this->out);
+
+        expect($this->probe->evaluate('GET FULL VARIABLE x'))
+            ->toBe(['code' => 500, 'result' => -1, 'data' => '']);
+    });
+
+    it('returns broken after five blank lines inside a multiline response', function () {
+        $this->probe->bindStreams(evaluateStream("200-a\n\n\n\n\n\n\n\n\n"), $this->out);
+
+        expect($this->probe->evaluate('GET FULL VARIABLE x'))
+            ->toBe(['code' => 500, 'result' => -1, 'data' => '']);
+    });
+
+    it('conlogs when the result is negative', function () {
+        $this->probe->bindStreams(evaluateStream("200 result=-1\n"), $this->out);
+
+        $result = $this->probe->evaluate('WAIT FOR DIGIT 100');
+
+        expect($result['result'])->toBe('-1');
     });
 });

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use Fperdomo\PhpAgi\Agi;
 use Fperdomo\PhpAgi\FastAgiDispatcher;
+use Tests\Support\FunctionMocks;
+
+require_once __DIR__.'/../Support/function_shadows.php';
 
 /**
  * AGI test double for the dispatcher. It extends the real Agi class (so it
@@ -17,6 +20,9 @@ final class DispatcherFakeAgi extends Agi
     /** @var list<string> */
     public array $conlogMessages = [];
 
+    /** @var list<string> */
+    public array $verboseMessages = [];
+
     public function __construct() {}
 
     public function conlog($str, $vbl = 1): void
@@ -24,8 +30,10 @@ final class DispatcherFakeAgi extends Agi
         $this->conlogMessages[] = (string) $str;
     }
 
-    public function verbose($message, $level = 1)
+    public function verbose($message, $level = 1): array
     {
+        $this->verboseMessages[] = (string) $message;
+
         return ['code' => 200, 'result' => 0, 'data' => ''];
     }
 }
@@ -62,7 +70,29 @@ afterEach(function (): void {
     }
 
     @rmdir($this->tmpBaseDir);
+
+    FunctionMocks::clear();
 });
+
+/**
+ * Create a handler script in $dir that drops a marker file when executed.
+ *
+ * @return array{0: string, 1: string} [scriptName, markerPath]
+ */
+function makeMarkerHandler(string $dir, string $name = 'hello.php'): array
+{
+    $marker = $dir.'/'.$name.'.marker';
+    file_put_contents(
+        $dir.'/'.$name,
+        "<?php file_put_contents('".addslashes($marker)."', 'ran');"
+    );
+
+    return [$name, $marker];
+}
+
+$posixAvailable = fn (string $f) => in_array($f, ['posix_setgid', 'posix_setegid', 'posix_setuid', 'posix_seteuid'], true)
+    ? true
+    : \function_exists($f);
 
 it('refuses to dispatch when agi_network_script is missing', function (): void {
     $dispatcher = dispatcherWithAgi($this->tmpBaseDir, new DispatcherFakeAgi);
@@ -73,6 +103,133 @@ it('refuses to dispatch when agi_network_script is missing', function (): void {
 
     // Assert: nothing executed; no files were created.
     expect(glob($this->tmpBaseDir.'/*'))->toBeEmpty();
+});
+
+it('dumps a verbose debug snapshot when logVerboseDump is enabled', function (): void {
+    $agi = new DispatcherFakeAgi;
+    $dispatcher = new FastAgiDispatcher(
+        baseDir: $this->tmpBaseDir,
+        logVerboseDump: true,
+        agiFactory: fn (): Agi => $agi,
+    );
+
+    ob_start();
+    $dispatcher->handle();
+    ob_end_clean();
+
+    expect($agi->verboseMessages)->not->toBeEmpty();
+});
+
+it('returns null path when the base directory does not exist', function (): void {
+    $agi = new DispatcherFakeAgi;
+    $agi->request['agi_network_script'] = 'hello.php';
+    $dispatcher = dispatcherWithAgi($this->tmpBaseDir.'/does-not-exist', $agi);
+
+    ob_start();
+    $dispatcher->handle();
+    ob_end_clean();
+
+    expect(implode('|', $agi->conlogMessages))->toContain('not allowed to execute');
+});
+
+it('returns null path when the requested parent directory cannot be resolved', function (): void {
+    $agi = new DispatcherFakeAgi;
+    $agi->request['agi_network_script'] = 'no_such_subdir/handler.php';
+    $dispatcher = dispatcherWithAgi($this->tmpBaseDir, $agi);
+
+    ob_start();
+    $dispatcher->handle();
+    ob_end_clean();
+
+    expect(implode('|', $agi->conlogMessages))->toContain('not allowed to execute');
+});
+
+it('refuses to run a handler that is not readable', function (): void {
+    [$name] = makeMarkerHandler($this->tmpBaseDir);
+    FunctionMocks::override('is_readable', fn () => false);
+
+    $agi = new DispatcherFakeAgi;
+    $agi->request['agi_network_script'] = $name;
+    $dispatcher = dispatcherWithAgi($this->tmpBaseDir, $agi);
+
+    ob_start();
+    $dispatcher->handle();
+    ob_end_clean();
+
+    expect(implode('|', $agi->conlogMessages))->toContain('not readable');
+});
+
+it('drop-privileges: fails closed when POSIX functions are unavailable', function (): void {
+    [$name, $marker] = makeMarkerHandler($this->tmpBaseDir);
+    FunctionMocks::override('function_exists', fn (string $f) => $f === 'posix_setgid' ? false : \function_exists($f));
+
+    $agi = new DispatcherFakeAgi;
+    $agi->request['agi_network_script'] = $name;
+    $dispatcher = new FastAgiDispatcher(baseDir: $this->tmpBaseDir, dropPrivileges: true, agiFactory: fn (): Agi => $agi);
+
+    ob_start();
+    $dispatcher->handle();
+    ob_end_clean();
+
+    expect(file_exists($marker))->toBeFalse()
+        ->and(implode('|', $agi->conlogMessages))->toContain('POSIX not available');
+});
+
+it('drop-privileges: fails when owner/group cannot be determined', function () use ($posixAvailable): void {
+    [$name, $marker] = makeMarkerHandler($this->tmpBaseDir);
+    FunctionMocks::override('function_exists', $posixAvailable);
+    FunctionMocks::override('fileowner', fn () => false);
+
+    $agi = new DispatcherFakeAgi;
+    $agi->request['agi_network_script'] = $name;
+    $dispatcher = new FastAgiDispatcher(baseDir: $this->tmpBaseDir, dropPrivileges: true, agiFactory: fn (): Agi => $agi);
+
+    ob_start();
+    $dispatcher->handle();
+    ob_end_clean();
+
+    expect(file_exists($marker))->toBeFalse()
+        ->and(implode('|', $agi->conlogMessages))->toContain('Cannot determine owner/group');
+});
+
+it('drop-privileges: fails when setgid/setuid fails', function () use ($posixAvailable): void {
+    [$name, $marker] = makeMarkerHandler($this->tmpBaseDir);
+    FunctionMocks::override('function_exists', $posixAvailable);
+    FunctionMocks::override('fileowner', fn () => 1000);
+    FunctionMocks::override('filegroup', fn () => 1000);
+    FunctionMocks::override('posix_setgid', fn () => false);
+
+    $agi = new DispatcherFakeAgi;
+    $agi->request['agi_network_script'] = $name;
+    $dispatcher = new FastAgiDispatcher(baseDir: $this->tmpBaseDir, dropPrivileges: true, agiFactory: fn (): Agi => $agi);
+
+    ob_start();
+    $dispatcher->handle();
+    ob_end_clean();
+
+    expect(file_exists($marker))->toBeFalse()
+        ->and(implode('|', $agi->conlogMessages))->toContain('Failed to lower privileges');
+});
+
+it('drop-privileges: succeeds and runs the handler when POSIX calls all succeed', function () use ($posixAvailable): void {
+    [$name, $marker] = makeMarkerHandler($this->tmpBaseDir);
+    FunctionMocks::override('function_exists', $posixAvailable);
+    FunctionMocks::override('fileowner', fn () => 1000);
+    FunctionMocks::override('filegroup', fn () => 1000);
+    FunctionMocks::override('posix_setgid', fn () => true);
+    FunctionMocks::override('posix_setegid', fn () => true);
+    FunctionMocks::override('posix_setuid', fn () => true);
+    FunctionMocks::override('posix_seteuid', fn () => true);
+
+    $agi = new DispatcherFakeAgi;
+    $agi->request['agi_network_script'] = $name;
+    $dispatcher = new FastAgiDispatcher(baseDir: $this->tmpBaseDir, dropPrivileges: true, agiFactory: fn (): Agi => $agi);
+
+    ob_start();
+    $dispatcher->handle();
+    ob_end_clean();
+
+    expect(file_exists($marker))->toBeTrue();
 });
 
 it('blocks path traversal outside baseDir', function (): void {

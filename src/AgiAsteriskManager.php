@@ -208,7 +208,7 @@ class AgiAsteriskManager
      * @param  bool  $allow_timeout  if the socket times out, return an empty array
      * @return array of parameters, empty on timeout
      */
-    public function wait_response(bool $allow_timeout = false, $actionid = null): array
+    public function wait_response(bool $allow_timeout = false, mixed $actionid = null): array
     {
         $res = [];
         if ($actionid) {
@@ -246,7 +246,7 @@ class AgiAsteriskManager
      * @param  string  $secret
      * @return bool true on success
      */
-    public function connect($server = null, $username = null, $secret = null): bool
+    public function connect(mixed $server = null, mixed $username = null, mixed $secret = null): bool
     {
         // use config if not specified
         if (is_null($server)) {
@@ -332,7 +332,7 @@ class AgiAsteriskManager
      * @param  string  $channel  Channel name to hangup
      * @param  int  $timeout  Maximum duration of the call (sec)
      */
-    public function AbsoluteTimeout($channel, $timeout): array
+    public function AbsoluteTimeout(mixed $channel, mixed $timeout): array
     {
         return $this->send_request('AbsoluteTimeout', ['Channel' => $channel, 'Timeout' => $timeout]);
     }
@@ -345,7 +345,7 @@ class AgiAsteriskManager
      * @param  string  $channel  the channel to record.
      * @param  string  $file  the new name of the file created in the monitor spool directory.
      */
-    public function ChangeMonitor($channel, $file): array
+    public function ChangeMonitor(mixed $channel, mixed $file): array
     {
         return $this->send_request('ChangeMonitor', ['Channel' => $channel, 'File' => $file]);
     }
@@ -361,7 +361,7 @@ class AgiAsteriskManager
      * @param  string  $command
      * @param  string  $actionid  message matching variable
      */
-    public function Command($command, $actionid = null): array
+    public function Command(mixed $command, mixed $actionid = null): array
     {
         $parameters = ['Command' => $command];
         if ($actionid) {
@@ -378,7 +378,7 @@ class AgiAsteriskManager
      *
      * @param  string  $eventmask  is either 'on', 'off', or 'system,call,log'
      */
-    public function Events($eventmask): array
+    public function Events(mixed $eventmask): array
     {
         return $this->send_request('Events', ['EventMask' => $eventmask]);
     }
@@ -399,7 +399,7 @@ class AgiAsteriskManager
      * @param  string  $family  key family
      * @param  string  $key  key name
      **/
-    public function DBGet($family, $key, $actionid = null)
+    public function DBGet(mixed $family, mixed $key, mixed $actionid = null): mixed
     {
         $parameters = ['Family' => $family, 'Key' => $key];
         if ($actionid == null) {
@@ -426,7 +426,7 @@ class AgiAsteriskManager
      * @param  string  $context  Context for extension
      * @param  string  $actionid  message matching variable
      */
-    public function ExtensionState($exten, $context, $actionid = null): array
+    public function ExtensionState(mixed $exten, mixed $context, mixed $actionid = null): array
     {
         $parameters = ['Exten' => $exten, 'Context' => $context];
         if ($actionid) {
@@ -446,7 +446,7 @@ class AgiAsteriskManager
      * @param  string  $variable
      * @param  string  $actionid  message matching variable
      */
-    public function GetVar($channel, $variable, $actionid = null): array
+    public function GetVar(mixed $channel, mixed $variable, mixed $actionid = null): array
     {
         $parameters = ['Channel' => $channel, 'Variable' => $variable];
         if ($actionid) {
@@ -463,7 +463,7 @@ class AgiAsteriskManager
      *
      * @param  string  $channel  The channel name to be hungup
      */
-    public function Hangup($channel): array
+    public function Hangup(mixed $channel): array
     {
         return $this->send_request('Hangup', ['Channel' => $channel]);
     }
@@ -485,7 +485,7 @@ class AgiAsteriskManager
      *
      * @param  string  $actionid  message matching variable
      */
-    public function ListCommands($actionid = null): array
+    public function ListCommands(mixed $actionid = null): array
     {
         if ($actionid) {
             return $this->send_request('ListCommands', ['ActionID' => $actionid]);
@@ -518,7 +518,7 @@ class AgiAsteriskManager
      * @param  string  $mailbox  Full mailbox ID <mailbox>@<vm-context>
      * @param  string  $actionid  message matching variable
      */
-    public function MailboxCount($mailbox, $actionid = null): array
+    public function MailboxCount(mixed $mailbox, mixed $actionid = null): array
     {
         $parameters = ['Mailbox' => $mailbox];
         if ($actionid) {
@@ -541,7 +541,7 @@ class AgiAsteriskManager
      * @param  string  $mailbox  Full mailbox ID <mailbox>@<vm-context>
      * @param  string  $actionid  message matching variable
      */
-    public function MailboxStatus($mailbox, $actionid = null): array
+    public function MailboxStatus(mixed $mailbox, mixed $actionid = null): array
     {
         $parameters = ['Mailbox' => $mailbox];
         if ($actionid) {
@@ -561,7 +561,7 @@ class AgiAsteriskManager
      * @param  string  $format
      * @param  bool  $mix
      */
-    public function Monitor($channel, $file = null, $format = null, $mix = null): array
+    public function Monitor(mixed $channel, mixed $file = null, mixed $format = null, mixed $mix = null): array
     {
         $parameters = ['Channel' => $channel];
         if ($file) {
@@ -597,10 +597,10 @@ class AgiAsteriskManager
      * @param  bool  $async  true fast origination
      * @param  string  $actionid  message matching variable
      */
-    public function Originate($channel,
-        $exten = null, $context = null, $priority = null,
-        $application = null, $data = null,
-        $timeout = null, $callerid = null, $variable = null, $account = null, $async = null, $actionid = null): array
+    public function Originate(mixed $channel,
+        mixed $exten = null, mixed $context = null, mixed $priority = null,
+        mixed $application = null, mixed $data = null,
+        mixed $timeout = null, mixed $callerid = null, mixed $variable = null, mixed $account = null, mixed $async = null, mixed $actionid = null): array
     {
         $parameters = ['Channel' => $channel];
 
@@ -658,7 +658,7 @@ class AgiAsteriskManager
      *
      * @param  string  $actionid  message matching variable
      */
-    public function ParkedCalls($actionid = null): array
+    public function ParkedCalls(mixed $actionid = null): array
     {
         if ($actionid) {
             return $this->send_request('ParkedCalls', ['ActionID' => $actionid]);
@@ -687,7 +687,7 @@ class AgiAsteriskManager
      * @param  int  $penalty
      * @param  string  $memberName
      */
-    public function QueueAdd($queue, $interface, $penalty = 0, string|false $memberName = false): array
+    public function QueueAdd(mixed $queue, mixed $interface, mixed $penalty = 0, string|false $memberName = false): array
     {
         $parameters = ['Queue' => $queue, 'Interface' => $interface];
         if ($penalty) {
@@ -709,7 +709,7 @@ class AgiAsteriskManager
      * @param  string  $queue
      * @param  string  $interface
      */
-    public function QueueRemove($queue, $interface): array
+    public function QueueRemove(mixed $queue, mixed $interface): array
     {
         return $this->send_request('QueueRemove', ['Queue' => $queue, 'Interface' => $interface]);
     }
@@ -736,7 +736,7 @@ class AgiAsteriskManager
      *
      * @param  string  $actionid  message matching variable
      */
-    public function QueueStatus($actionid = null): array
+    public function QueueStatus(mixed $actionid = null): array
     {
         if ($actionid) {
             return $this->send_request('QueueStatus', ['ActionID' => $actionid]);
@@ -756,13 +756,13 @@ class AgiAsteriskManager
      * @param  string  $context
      * @param  string  $priority
      */
-    public function Redirect($channel, $extrachannel, $exten, $context, $priority): array
+    public function Redirect(mixed $channel, mixed $extrachannel, mixed $exten, mixed $context, mixed $priority): array
     {
         return $this->send_request('Redirect', ['Channel' => $channel, 'ExtraChannel' => $extrachannel, 'Exten' => $exten,
             'Context' => $context, 'Priority' => $priority]);
     }
 
-    public function Atxfer($channel, $exten, $context, $priority): array
+    public function Atxfer(mixed $channel, mixed $exten, mixed $context, mixed $priority): array
     {
         return $this->send_request('Atxfer', ['Channel' => $channel, 'Exten' => $exten,
             'Context' => $context, 'Priority' => $priority]);
@@ -777,7 +777,7 @@ class AgiAsteriskManager
      * @param  string  $channel
      * @param  string  $append
      */
-    public function SetCDRUserField($userfield, $channel, $append = null): array
+    public function SetCDRUserField(mixed $userfield, mixed $channel, mixed $append = null): array
     {
         $parameters = ['UserField' => $userfield, 'Channel' => $channel];
         if ($append) {
@@ -796,7 +796,7 @@ class AgiAsteriskManager
      * @param  string  $variable  name
      * @param  string  $value
      */
-    public function SetVar($channel, $variable, $value): array
+    public function SetVar(mixed $channel, mixed $variable, mixed $value): array
     {
         return $this->send_request('SetVar', ['Channel' => $channel, 'Variable' => $variable, 'Value' => $value]);
     }
@@ -809,7 +809,7 @@ class AgiAsteriskManager
      * @param  string  $channel
      * @param  string  $actionid  message matching variable
      */
-    public function Status($channel, $actionid = null): array
+    public function Status(mixed $channel, mixed $actionid = null): array
     {
         $parameters = ['Channel' => $channel];
         if ($actionid) {
@@ -826,7 +826,7 @@ class AgiAsteriskManager
      *
      * @param  string  $channel
      */
-    public function StopMonitor($channel): array
+    public function StopMonitor(mixed $channel): array
     {
         return $this->send_request('StopMonitor', ['Channel' => $channel]);
     }
@@ -839,7 +839,7 @@ class AgiAsteriskManager
      * @param  string  $zapchannel
      * @param  string  $number
      */
-    public function ZapDialOffhook($zapchannel, $number): array
+    public function ZapDialOffhook(mixed $zapchannel, mixed $number): array
     {
         return $this->send_request('ZapDialOffhook', ['ZapChannel' => $zapchannel, 'Number' => $number]);
     }
@@ -851,7 +851,7 @@ class AgiAsteriskManager
      *
      * @param  string  $zapchannel
      */
-    public function ZapDNDoff($zapchannel): array
+    public function ZapDNDoff(mixed $zapchannel): array
     {
         return $this->send_request('ZapDNDoff', ['ZapChannel' => $zapchannel]);
     }
@@ -863,7 +863,7 @@ class AgiAsteriskManager
      *
      * @param  string  $zapchannel
      */
-    public function ZapDNDon($zapchannel): array
+    public function ZapDNDon(mixed $zapchannel): array
     {
         return $this->send_request('ZapDNDon', ['ZapChannel' => $zapchannel]);
     }
@@ -875,7 +875,7 @@ class AgiAsteriskManager
      *
      * @param  string  $zapchannel
      */
-    public function ZapHangup($zapchannel): array
+    public function ZapHangup(mixed $zapchannel): array
     {
         return $this->send_request('ZapHangup', ['ZapChannel' => $zapchannel]);
     }
@@ -887,7 +887,7 @@ class AgiAsteriskManager
      *
      * @param  string  $zapchannel
      */
-    public function ZapTransfer($zapchannel): array
+    public function ZapTransfer(mixed $zapchannel): array
     {
         return $this->send_request('ZapTransfer', ['ZapChannel' => $zapchannel]);
     }
@@ -899,7 +899,7 @@ class AgiAsteriskManager
      *
      * @param  string  $actionid  message matching variable
      */
-    public function ZapShowChannels($actionid = null): array
+    public function ZapShowChannels(mixed $actionid = null): array
     {
         if ($actionid) {
             return $this->send_request('ZapShowChannels', ['ActionID' => $actionid]);
@@ -918,7 +918,7 @@ class AgiAsteriskManager
      * @param string $message
      * @param integer $level from 1 to 4
      */
-    public function log(string $message, $level = 1): void
+    public function log(string $message, mixed $level = 1): void
     {
         if ($this->pagi != false) {
             $this->pagi->conlog($message, $level);
@@ -967,7 +967,7 @@ class AgiAsteriskManager
      * @param  string  $callback  function
      * @return bool sucess
      */
-    public function add_event_handler($event, $callback): bool
+    public function add_event_handler(mixed $event, mixed $callback): bool
     {
         $event = strtolower($event);
         if (isset($this->event_handlers[$event])) {
@@ -987,7 +987,7 @@ class AgiAsteriskManager
      * @param  string  $event  type or * for default handler
      * @return bool sucess
      **/
-    public function remove_event_handler($event): bool
+    public function remove_event_handler(mixed $event): bool
     {
         $event = strtolower($event);
         if (isset($this->event_handlers[$event])) {
@@ -1006,7 +1006,7 @@ class AgiAsteriskManager
      *
      * @return mixed result of event handler or false if no handler was found
      */
-    public function process_event(array $parameters)
+    public function process_event(array $parameters): mixed
     {
         $ret = false;
         $e = strtolower((string) $parameters['Event']);

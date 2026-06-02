@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Fperdomo\PhpAgi\Agi;
 
 // Ensure the REAL Agi class is loaded before any test mocks
 if (! class_exists('\Fperdomo\PhpAgi\Agi', false)) {
@@ -11,7 +12,7 @@ if (! class_exists('\Fperdomo\PhpAgi\Agi', false)) {
  * Fake AGI implementation for testing core methods.
  * This mock allows us to test AGI methods without actual Asterisk connection.
  */
-class FakeAgiForCoreTests extends \Fperdomo\PhpAgi\Agi
+class FakeAgiForCoreTests extends Agi
 {
     private array $mockedResponses = [];
 
@@ -89,7 +90,7 @@ class FakeAgiForCoreTests extends \Fperdomo\PhpAgi\Agi
 
         // Get next mocked response
         if ($this->responseIndex >= count($this->mockedResponses)) {
-            throw new \RuntimeException('No mocked response available for command: '.$command);
+            throw new RuntimeException('No mocked response available for command: '.$command);
         }
 
         $response = $this->mockedResponses[$this->responseIndex++];

@@ -215,7 +215,7 @@ try {
     // The dialplan will read the QUEUE_NAME variable we set
     exit(0);
 
-} catch (\Throwable $e) {
+} catch (Throwable $e) {
     error_log('AGI Error: '.$e->getMessage());
     error_log('Stack trace: '.$e->getTraceAsString());
     exit(1);

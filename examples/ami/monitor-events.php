@@ -64,7 +64,7 @@ try {
         usleep(100000); // Sleep 100ms to avoid busy waiting
     }
 
-} catch (\Throwable $e) {
+} catch (Throwable $e) {
     fwrite(STDERR, 'AMI Error: '.$e->getMessage()."\n");
     exit(1);
 }
