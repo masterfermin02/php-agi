@@ -52,7 +52,7 @@ try {
         $agi->verbose("Recording saved: {$filename}.wav", 2);
 
         // Store recording info in Asterisk database
-        $agi->database_put('recordings', $timestamp, $filename);
+        $agi->databasePut('recordings', $timestamp, $filename);
 
         // Set channel variable for use in dialplan
         $agi->set_variable('RECORDING_FILE', $filename);
@@ -69,7 +69,7 @@ try {
 
     exit(0);
 
-} catch (\Throwable $e) {
+} catch (Throwable $e) {
     error_log('AGI Error: '.$e->getMessage());
     exit(1);
 }

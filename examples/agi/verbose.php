@@ -3,17 +3,7 @@
 
 declare(strict_types=1);
 
-foreach ([
-    __DIR__.'/../../vendor/autoload.php',
-    __DIR__.'/../../../autoload.php',
-    __DIR__.'/../../autoload.php',
-    __DIR__.'/../autoload.php',
-] as $autoloadFile) {
-    if (file_exists($autoloadFile)) {
-        require $autoloadFile;
-        break;
-    }
-}
+require __DIR__.'/../../vendor/autoload.php';
 
 use Fperdomo\PhpAgi\Agi;
 
@@ -24,7 +14,7 @@ try {
     $agi->verbose('loaded');
 
     exit(0);
-} catch (\Throwable $e) {
+} catch (Throwable $e) {
     // Log errors to stderr for debugging
     error_log('AGI Error: '.$e->getMessage());
     exit(1);

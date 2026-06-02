@@ -8,17 +8,23 @@ final readonly class FastAgiDispatcher
 {
     private string $baseDir;
 
+    /** @var \Closure(): Agi */
+    private \Closure $agiFactory;
+
     /**
      * @param  string  $baseDir  Directory where handler scripts are allowed (e.g. /var/lib/asterisk/agi-bin/fastagi-handlers)
      * @param  bool  $dropPrivileges  If true, attempts to setuid/setgid to the handler script owner/group (requires POSIX)
      * @param  bool  $logVerboseDump  If true, logs a debug dump of the AGI instance (noisy; avoid in prod)
+     * @param  (\Closure(): Agi)|null  $agiFactory  Factory used to build the AGI instance; defaults to `new Agi`. Exists as a testing seam so the dispatcher can be exercised without a real Asterisk STDIN stream.
      */
     public function __construct(
         string $baseDir,
         private bool $dropPrivileges = false,
-        private bool $logVerboseDump = false
+        private bool $logVerboseDump = false,
+        ?\Closure $agiFactory = null,
     ) {
         $this->baseDir = rtrim($baseDir, DIRECTORY_SEPARATOR);
+        $this->agiFactory = $agiFactory ?? static fn (): Agi => new Agi;
     }
 
     /**
@@ -26,8 +32,8 @@ final readonly class FastAgiDispatcher
      */
     public function handle(): void
     {
-        // PHPAGI defines class AGI in phpagi.php
-        $agi = new AGI;
+        // PHPAGI defines class Agi; the factory defaults to `new Agi` in production.
+        $agi = ($this->agiFactory)();
 
         if ($this->logVerboseDump) {
             $agi->verbose(print_r($agi, true));
@@ -77,7 +83,7 @@ final readonly class FastAgiDispatcher
      * Reads the AGI-requested network script name.
      * In FastAGI, Asterisk sets "agi_network_script".
      */
-    private function getRequestedNetworkScript(AGI $agi): ?string
+    private function getRequestedNetworkScript(Agi $agi): ?string
     {
         // PHPAGI typically populates $agi->request with AGI environment
         // (e.g. $agi->request['agi_network_script'])
@@ -135,7 +141,7 @@ final readonly class FastAgiDispatcher
      * Drops privileges to the file owner/group using POSIX functions (if available).
      * Returns false if requested but not possible.
      */
-    private function lowerPrivilegesToFileOwner(AGI $agi, string $filePath): bool
+    private function lowerPrivilegesToFileOwner(Agi $agi, string $filePath): bool
     {
         // If POSIX functions aren’t available, fail closed if dropPrivileges is required
         $required = [
@@ -156,7 +162,7 @@ final readonly class FastAgiDispatcher
         $owner = @fileowner($filePath);
         $group = @filegroup($filePath);
 
-        if (! is_int($owner) || $owner < 0 || ! is_int($group) || $group < 0) {
+        if (! is_int($owner) || ! is_int($group)) {
             $this->conlog($agi, sprintf('Cannot determine owner/group for %s; cannot drop privileges.', $filePath));
 
             return false;
@@ -173,18 +179,10 @@ final readonly class FastAgiDispatcher
     }
 
     /**
-     * Logs to the Asterisk console/log if possible.
-     * Falls back to error_log if conlog is unavailable.
+     * Logs to the Asterisk console/log via the AGI instance.
      */
-    private function conlog(AGI $agi, string $message): void
+    private function conlog(Agi $agi, string $message): void
     {
-        // phpagi has conlog(); if not, fallback
-        if (method_exists($agi, 'conlog')) {
-            $agi->conlog($message);
-
-            return;
-        }
-
-        error_log('[FastAgiDispatcher] '.$message);
+        $agi->conlog($message);
     }
 }

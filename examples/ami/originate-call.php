@@ -60,7 +60,7 @@ try {
     $manager->disconnect();
     echo "Disconnected from AMI\n";
 
-} catch (\Throwable $e) {
+} catch (Throwable $e) {
     fwrite(STDERR, 'AMI Error: '.$e->getMessage()."\n");
     exit(1);
 }

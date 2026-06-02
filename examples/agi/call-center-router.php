@@ -48,7 +48,7 @@ try {
     $callStartTime = time();
 
     // Check if caller is blocked
-    $blockResult = $agi->database_get('blocked', $callerIdNum);
+    $blockResult = $agi->databaseGet('blocked', $callerIdNum);
     if ($blockResult['result'] == 1) {
         $agi->verbose("Blocked caller detected: {$callerIdNum}", 1);
         $agi->stream_file('ss-noservice');
@@ -57,7 +57,7 @@ try {
     }
 
     // Check for VIP status
-    $vipResult = $agi->database_get('vip', $callerIdNum);
+    $vipResult = $agi->databaseGet('vip', $callerIdNum);
     $isVip = ($vipResult['result'] == 1);
     $vipLevel = $isVip ? ($vipResult['data'] ?? '1') : '0';
 
@@ -72,12 +72,12 @@ try {
     }
 
     // Get call history count
-    $callCountResult = $agi->database_get('callcount', $callerIdNum);
+    $callCountResult = $agi->databaseGet('callcount', $callerIdNum);
     $callCount = ($callCountResult['result'] == 1) ? (int) $callCountResult['data'] : 0;
     $callCount++;
 
     // Update call count
-    $agi->database_put('callcount', $callerIdNum, (string) $callCount);
+    $agi->databasePut('callcount', $callerIdNum, (string) $callCount);
 
     $agi->verbose("Call count for {$callerIdNum}: {$callCount}", 2);
 
@@ -200,10 +200,10 @@ try {
         'duration' => $callDuration,
     ]);
 
-    $agi->database_put('callstats', $statsKey, $statsData);
+    $agi->databasePut('callstats', $statsKey, $statsData);
 
     // Store last call timestamp for this caller
-    $agi->database_put('lastcall', $callerIdNum, $timestamp);
+    $agi->databasePut('lastcall', $callerIdNum, $timestamp);
 
     // Set additional variables for queue logging
     $agi->set_variable('CALLER_PHONE', $callerIdNum);
@@ -215,7 +215,7 @@ try {
     // The dialplan will read the QUEUE_NAME variable we set
     exit(0);
 
-} catch (\Throwable $e) {
+} catch (Throwable $e) {
     error_log('AGI Error: '.$e->getMessage());
     error_log('Stack trace: '.$e->getTraceAsString());
     exit(1);

@@ -13,14 +13,6 @@ namespace Fperdomo\PhpAgi;
 class FakeAgiForFastAgiDispatcher
 {
     /**
-     * Test hook: if set to an AGI instance, the next instantiation of this class
-     * will copy the prepared instance's state (request/messages) and then clear.
-     *
-     * @internal
-     */
-    public static ?self $__nextInstance = null;
-
-    /**
      * Mimics phpagi's request env array.
      *
      * @var array<string, mixed>
@@ -57,18 +49,6 @@ class FakeAgiForFastAgiDispatcher
      * Asterisk Manager
      */
     public ?AgiAsteriskManager $asmanager = null;
-
-    public function __construct()
-    {
-        if (self::$__nextInstance !== null) {
-            $prepared = self::$__nextInstance;
-            self::$__nextInstance = null;
-
-            $this->request = $prepared->request;
-            $this->conlogMessages = $prepared->conlogMessages;
-            $this->verboseMessages = $prepared->verboseMessages;
-        }
-    }
 
     public function conlog(string $message): void
     {
@@ -209,10 +189,4 @@ class FakeAgiForFastAgiDispatcher
     {
         return $this->set_variable($variable, $value);
     }
-}
-
-// Create a class alias so FastAgiDispatcher can use "new AGI" and get the Fake
-// Only create alias if real Agi class hasn't been loaded yet
-if (! class_exists('Fperdomo\\PhpAgi\\Agi', false)) {
-    class_alias('Fperdomo\\PhpAgi\\FakeAgiForFastAgiDispatcher', 'Fperdomo\\PhpAgi\\Agi');
 }

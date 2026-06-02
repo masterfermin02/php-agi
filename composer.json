@@ -1,6 +1,6 @@
 {
   "name": "fperdomo/php-agi",
-  "description": "Modern PHP 8.3+ fork of PHPAGI for building Asterisk AGI, FastAGI, and AMI integrations.",
+  "description": "Modern PHP 8.4+ fork of PHPAGI for building Asterisk AGI, FastAGI, and AMI integrations.",
   "keywords": ["phpagi", "asterisk", "agi", "voip", "fastagi", "ami", "ivr", "callcenter", "telephony"],
   "homepage": "https://fperdomo.dev",
   "license": "MIT",
@@ -15,7 +15,7 @@
     "email": "masterfermin02@gmail.com"
   },
   "require": {
-    "php" : ">=8.3",
+    "php" : ">=8.4",
     "ext-sockets": "*"
   },
   "autoload": {
@@ -31,19 +31,38 @@
   "scripts": {
     "lint": "pint",
     "refactor": "./vendor/bin/rector",
+    "stan": "./vendor/bin/phpstan analyze --memory-limit=512M",
     "test:lint": "pint --test",
-    "test:unit": "pest --parallel",
+    "test:unit": [
+      "pest tests/Unit --no-coverage",
+      "pest tests/Feature --no-coverage"
+    ],
     "test:refactor": "rector --dry-run",
+    "test:stan": "./vendor/bin/phpstan analyze --memory-limit=512M",
+    "test:type-coverage": "pest --type-coverage --min=100",
+    "test:coverage": "pest --coverage --min=100",
     "test": [
       "@test:unit",
       "@test:lint",
-      "@test:refactor"
+      "@test:refactor",
+      "@test:stan",
+      "@test:type-coverage",
+      "@test:coverage"
+    ],
+    "star": "@php -r \"echo PHP_EOL.'  ⭐  If php-agi helps you, please star the repo: https://github.com/masterfermin02/php-agi'.PHP_EOL.PHP_EOL;\"",
+    "post-install-cmd": [
+      "@star"
+    ],
+    "post-update-cmd": [
+      "@star"
     ]
   },
   "require-dev": {
     "pestphp/pest": "^4.1",
+    "pestphp/pest-plugin-type-coverage": "^4.0",
     "rector/rector": "^2.3",
-    "laravel/pint": "^1.26"
+    "laravel/pint": "^1.26",
+    "phpstan/phpstan": "^2.1"
   },
   "config": {
     "allow-plugins": {

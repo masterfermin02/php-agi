@@ -37,7 +37,7 @@ try {
     $agi->verbose("Caller: {$callerIdNum}", 2);
 
     // Check if caller is in VIP list
-    $result = $agi->database_get('vip', $callerIdNum);
+    $result = $agi->databaseGet('vip', $callerIdNum);
 
     if ($result['result'] == 1) {
         // VIP found in database
@@ -67,14 +67,14 @@ try {
 
     // Store last call time in database
     $timestamp = date('Y-m-d H:i:s');
-    $agi->database_put('lastcall', $callerIdNum, $timestamp);
+    $agi->databasePut('lastcall', $callerIdNum, $timestamp);
 
     // Continue to next priority in dialplan
     // (Don't hangup - let dialplan continue)
 
     exit(0);
 
-} catch (\Throwable $e) {
+} catch (Throwable $e) {
     error_log('AGI Error: '.$e->getMessage());
     exit(1);
 }

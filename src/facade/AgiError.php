@@ -19,9 +19,9 @@ class AgiError
         string $file,
         int $line,
         ?array $context = null
-    ): void {
+    ): bool {
         if (ini_get('error_reporting') == 0) {
-            return;
+            return false;
         } // this happens with an @
 
         @syslog(LOG_WARNING, $file.'['.$line.']: '.$message);
@@ -76,7 +76,7 @@ class AgiError
             $ret = '';
             for ($i = 0; $i < strlen($messageBody); $i++) {
                 $c = ord($messageBody[$i]);
-                if (in_array($c, [10, 13, 9])) {
+                if (in_array($c, [10, 13, 9], true)) {
                     $ret .= $messageBody[$i];
                 } elseif ($c < 16) {
                     $ret .= '\\x0'.dechex($c);
@@ -95,5 +95,7 @@ class AgiError
 
             $mailcount++;
         }
+
+        return true;
     }
 }

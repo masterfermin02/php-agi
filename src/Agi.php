@@ -27,11 +27,12 @@ class Agi
     // Asterisk Manager
     public ?AgiAsteriskManager $asmanager = null;
 
-    private readonly mixed $in;
+    // Input/Output/Audio streams (resources) — cannot type as 'resource' in property
+    private mixed $in = null;
 
-    private readonly mixed $out;
+    private mixed $out = null;
 
-    public mixed $audio;
+    public mixed $audio = null;
 
     // Application option delimiter
     public string $option_delim = ',';
@@ -71,17 +72,7 @@ class Agi
         $this->make_folder($this->config['phpagi']['tempdir']);
 
         // read the request
-        $str = fgets($this->in);
-        while ($str !== false && $str !== "\n") {
-            $colonPos = strpos($str, ':');
-            if ($colonPos !== false) {
-                $key = substr($str, 0, $colonPos);
-                $value = substr($str, $colonPos + 1);
-                $this->request[$key] = trim($value);
-            }
-
-            $str = fgets($this->in);
-        }
+        $this->request = $this->readRequest($this->in);
 
         // open audio if eagi detected
         if (($this->request['agi_enhanced'] ?? '') == '1.0') {
@@ -105,6 +96,36 @@ class Agi
         $this->conlog(print_r($this->config, true));
     }
 
+    /**
+     * Read the AGI request headers from the given stream.
+     *
+     * Headers are "key: value" lines terminated by a blank line ("\n").
+     * Safe on EOF / no input: fgets() returning false stops the loop cleanly
+     * (no TypeError). Lines without ':' are skipped. Keys are NOT trimmed;
+     * values ARE trimmed (byte-identical to the legacy substr/strpos behavior).
+     *
+     * @param  resource  $stream
+     * @return array<string, string>
+     *
+     * @internal
+     */
+    protected function readRequest(mixed $stream): array
+    {
+        $request = [];
+
+        $str = fgets($stream);
+        while ($str !== false && $str !== "\n") {
+            $pos = strpos($str, ':');
+            if ($pos !== false) {
+                $request[substr($str, 0, $pos)] = trim(substr($str, $pos + 1));
+            }
+
+            $str = fgets($stream);
+        }
+
+        return $request;
+    }
+
     // *********************************************************************************************************
     // **                             COMMANDS                                                                                            **
     // *********************************************************************************************************
@@ -118,7 +139,7 @@ class Agi
      * @example examples/input.php Get text input from the user and say it back
      * @example examples/ping.php Ping an IP address
      *
-     * @return array, see evaluate for return information.  ['result'] is 0 on success, -1 on failure.
+     * @return array see evaluate for return information.  ['result'] is 0 on success, -1 on failure.
      */
     public function answer(): array
     {
@@ -130,10 +151,10 @@ class Agi
      *
      * @link http://www.voip-info.org/wiki-channel+status
      *
-     * @return array, see evaluate for return information. ['data'] contains description.
+     * @return array see evaluate for return information. ['data'] contains description.
      * @return mixed[]
      */
-    public function channel_status(string $channel = ''): array
+    public function channelStatus(string $channel = ''): array
     {
         $ret = $this->evaluate('CHANNEL STATUS '.$channel);
         $ret['data'] = match ($ret['result']) {
@@ -159,10 +180,9 @@ class Agi
      *
      * @link http://www.voip-info.org/wiki-database+del
      *
-     * @param  string  $key
-     * @return array, see evaluate for return information. ['result'] is 1 on sucess, 0 otherwise.
+     * @return array see evaluate for return information. ['result'] is 1 on sucess, 0 otherwise.
      */
-    public function database_del(string $family, $key): array
+    public function databaseDel(string $family, string $key): array
     {
         return $this->evaluate(sprintf('DATABASE DEL "%s" "%s"', $family, $key));
     }
@@ -172,15 +192,13 @@ class Agi
      *
      * @link http://www.voip-info.org/wiki-database+deltree
      *
-     * @param  string  $family
-     * @param  string  $keytree
-     * @return array, see evaluate for return information. ['result'] is 1 on sucess, 0 otherwise.
+     * @return array see evaluate for return information. ['result'] is 1 on sucess, 0 otherwise.
      */
-    public function database_deltree($family, $keytree = ''): array
+    public function databaseDeltree(string $family, string $keyTree = ''): array
     {
         $cmd = sprintf('DATABASE DELTREE "%s"', $family);
-        if ($keytree != '') {
-            $cmd .= sprintf(' "%s"', $keytree);
+        if ($keyTree !== '') {
+            $cmd .= sprintf(' "%s"', $keyTree);
         }
 
         return $this->evaluate($cmd);
@@ -192,9 +210,9 @@ class Agi
      * @link http://www.voip-info.org/wiki-database+get
      *
      * @param  string  $key
-     * @return array, see evaluate for return information. ['result'] is 1 on sucess, 0 failure. ['data'] holds the value
+     * @return array see evaluate for return information. ['result'] is 1 on sucess, 0 failure. ['data'] holds the value
      */
-    public function database_get(string $family, $key): array
+    public function databaseGet(string $family, mixed $key): array
     {
         return $this->evaluate(sprintf('DATABASE GET "%s" "%s"', $family, $key));
     }
@@ -204,9 +222,9 @@ class Agi
      *
      * @param  string  $key
      * @param  string  $value
-     * @return array, see evaluate for return information. ['result'] is 1 on sucess, 0 otherwise
+     * @return array see evaluate for return information. ['result'] is 1 on sucess, 0 otherwise
      */
-    public function database_put(string $family, $key, $value): array
+    public function databasePut(string $family, mixed $key, mixed $value): array
     {
         $value = str_replace("\n", '\n', addslashes($value));
 
@@ -220,9 +238,16 @@ class Agi
      *
      * @param  string  $pVariable
      * @param  string|int|float  $pValue
-     * @return array, see evaluate for return information. ['result'] is 1 on sucess, 0 otherwise
+     * @return array see evaluate for return information. ['result'] is 1 on sucess, 0 otherwise
      */
-    public function set_global_var($pVariable, $pValue): array
+    /**
+     * Sets a global variable using Asterisk Set command with 'g' option.
+     *
+     * @param  string  $pVariable
+     * @param  string|int|float  $pValue
+     * @return array see evaluate for return information. ['result'] is 1 on success, 0 otherwise
+     */
+    public function setGlobalVar(mixed $pVariable, mixed $pValue): array
     {
         if (is_numeric($pValue)) {
             return $this->evaluate(sprintf('Set(%s=%s,g);', $pVariable, $pValue));
@@ -232,15 +257,24 @@ class Agi
     }
 
     /**
+     * @deprecated Use setGlobalVar() instead
+     */
+    #[\Deprecated(message: 'Use setGlobalVar() instead', since: '2.0.0')]
+    public function set_global_var(mixed $pVariable, mixed $pValue): array
+    {
+        return $this->setGlobalVar($pVariable, $pValue);
+    }
+
+    /**
      * Sets a variable, using Asterisk 1.6 syntax.
      *
      * @link http://www.voip-info.org/wiki/view/Asterisk+cmd+Set
      *
      * @param  string  $pVariable
      * @param  string|int|float  $pValue
-     * @return array, see evaluate for return information. ['result'] is 1 on sucess, 0 otherwise
+     * @return array see evaluate for return information. ['result'] is 1 on success, 0 otherwise
      */
-    public function set_var($pVariable, $pValue): array
+    public function setVar(mixed $pVariable, mixed $pValue): array
     {
         if (is_numeric($pValue)) {
             return $this->evaluate(sprintf('Set(%s=%s);', $pVariable, $pValue));
@@ -250,15 +284,23 @@ class Agi
     }
 
     /**
+     * @deprecated Use setVar() instead
+     */
+    #[\Deprecated(message: 'Use setVar() instead', since: '2.0.0')]
+    public function set_var(mixed $pVariable, mixed $pValue): array
+    {
+        return $this->setVar($pVariable, $pValue);
+    }
+
+    /**
      * Executes the specified Asterisk application with given options.
      *
      * @link http://www.voip-info.org/wiki-exec
      * @link http://www.voip-info.org/wiki-Asterisk+-+documentation+of+application+commands
      *
-     * @param  mixed  $options
-     * @return array, see evaluate for return information. ['result'] is whatever the application returns, or -2 on failure to find application
+     * @return array see evaluate for return information. ['result'] is whatever the application returns, or -2 on failure to find application
      */
-    public function exec(string $application, $options): array
+    public function exec(string $application, mixed $options): array
     {
         if (is_array($options)) {
             $options = implode('|', $options);
@@ -300,14 +342,23 @@ class Agi
      *
      * @param  string  $filename  file to play. Do not include file extension.
      * @param  int  $timeout  milliseconds
-     * @param  int  $max_digits
-     * @return array, see evaluate for return information. ['result'] holds the digits and ['data'] holds the timeout if present.
+     * @param  int  $maxDigits
+     * @return array see evaluate for return information. ['result'] holds the digits and ['data'] holds the timeout if present.
      *
      * This differs from other commands with return DTMF as numbers representing ASCII characters.
      */
-    public function get_data(string $filename, $timeout = null, $max_digits = null): array
+    public function getData(string $filename, mixed $timeout = null, mixed $maxDigits = null): array
     {
-        return $this->evaluate(rtrim(sprintf('GET DATA %s %s %s', $filename, $timeout, $max_digits)));
+        return $this->evaluate(rtrim(sprintf('GET DATA %s %s %s', $filename, $timeout, $maxDigits)));
+    }
+
+    /**
+     * @deprecated Use getData() instead
+     */
+    #[\Deprecated(message: 'Use getData() instead', since: '2.0.0')]
+    public function get_data(string $filename, mixed $timeout = null, mixed $max_digits = null): array
+    {
+        return $this->getData($filename, $timeout, $max_digits);
     }
 
     /**
@@ -320,9 +371,9 @@ class Agi
      *
      * @param  string  $variable  name
      * @param  bool  $getvalue  return the value only
-     * @return int[], see evaluate for return information. ['result'] is 0 if variable hasn't been set, 1 if it has. ['data'] holds the value. returns value if $getvalue is TRUE
+     * @return int[] see evaluate for return information. ['result'] is 0 if variable hasn't been set, 1 if it has. ['data'] holds the value. returns value if $getvalue is TRUE
      */
-    public function get_variable(string $variable, $getvalue = false): array|int
+    public function getVariable(string $variable, mixed $getvalue = false): array|int|string
     {
         $res = $this->evaluate('GET VARIABLE '.$variable);
 
@@ -331,6 +382,15 @@ class Agi
         }
 
         return $res['data'];
+    }
+
+    /**
+     * @deprecated Use getVariable() instead
+     */
+    #[\Deprecated(message: 'Use getVariable() instead', since: '2.0.0')]
+    public function get_variable(string $variable, mixed $getvalue = false): array|int|string
+    {
+        return $this->getVariable($variable, $getvalue);
     }
 
     /**
@@ -343,9 +403,9 @@ class Agi
      * @param  string  $variable  name
      * @param  string  $channel  channel
      * @param  bool  $getvalue  return the value only
-     * @return array, see evaluate for return information. ['result'] is 0 if variable hasn't been set, 1 if it has. ['data'] holds the value.  returns value if $getvalue is TRUE
+     * @return array see evaluate for return information. ['result'] is 0 if variable hasn't been set, 1 if it has. ['data'] holds the value.  returns value if $getvalue is TRUE
      */
-    public function get_fullvariable(string $variable, $channel = false, $getvalue = false): array|int
+    public function getFullVariable(string $variable, string|false $channel = false, mixed $getvalue = false): array|int|string
     {
         $req = $channel == false ? $variable : $variable.' '.$channel;
 
@@ -360,6 +420,15 @@ class Agi
     }
 
     /**
+     * @deprecated Use getFullVariable() instead
+     */
+    #[\Deprecated(message: 'Use getFullVariable() instead', since: '2.0.0')]
+    public function get_fullvariable(string $variable, string|false $channel = false, mixed $getvalue = false): array|int|string
+    {
+        return $this->getFullVariable($variable, $channel, $getvalue);
+    }
+
+    /**
      * Hangup the specified channel. If no channel name is given, hang up the current channel.
      *
      * With power comes responsibility. Hanging up channels other than your own isn't something
@@ -371,7 +440,7 @@ class Agi
      * @example examples/input.php Get text input from the user and say it back
      * @example examples/ping.php Ping an IP address
      *
-     * @return array, see evaluate for return information. ['result'] is 1 on success, -1 on failure.
+     * @return array see evaluate for return information. ['result'] is 1 on success, -1 on failure.
      */
     public function hangup(string $channel = ''): array
     {
@@ -383,7 +452,7 @@ class Agi
      *
      * @link http://www.voip-info.org/wiki-noop
      *
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
     public function noop(string $string = ''): array
     {
@@ -397,12 +466,21 @@ class Agi
      * @link http://www.voip-info.org/wiki-receive+char
      *
      * @param  int  $timeout  milliseconds
-     * @return array, see evaluate for return information. ['result'] is 0 on timeout or not supported, -1 on failure. Otherwise
-     * it is the decimal value of the DTMF tone. Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is 0 on timeout or not supported, -1 on failure. Otherwise
+     *               it is the decimal value of the DTMF tone. Use chr() to convert to ASCII.
      */
-    public function receive_char($timeout = -1): array
+    public function receiveChar(mixed $timeout = -1): array
     {
         return $this->evaluate('RECEIVE CHAR '.$timeout);
+    }
+
+    /**
+     * @deprecated Use receiveChar() instead
+     */
+    #[\Deprecated(message: 'Use receiveChar() instead', since: '2.0.0')]
+    public function receive_char(mixed $timeout = -1): array
+    {
+        return $this->receiveChar($timeout);
     }
 
     /**
@@ -419,10 +497,10 @@ class Agi
      * @param  bool  $beep
      * @param  int  $silence  number of seconds of silence allowed before the function returns despite the
      *                        lack of dtmf digits or reaching timeout.
-     * @return array, see evaluate for return information. ['result'] is -1 on error, 0 on hangup, otherwise a decimal value of the
-     * DTMF tone. Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on error, 0 on hangup, otherwise a decimal value of the
+     *               DTMF tone. Use chr() to convert to ASCII.
      */
-    public function record_file(string $file, $format, $escape_digits = '', $timeout = -1, $offset = null, $beep = false, $silence = null): array
+    public function recordFile(string $file, mixed $format, mixed $escape_digits = '', mixed $timeout = -1, mixed $offset = null, mixed $beep = false, mixed $silence = null): array
     {
         $cmd = trim(sprintf('RECORD FILE %s %s "%s" %d %s', $file, $format, $escape_digits, $timeout, $offset));
         if ($beep) {
@@ -437,17 +515,35 @@ class Agi
     }
 
     /**
+     * @deprecated Use recordFile() instead
+     */
+    #[\Deprecated(message: 'Use recordFile() instead', since: '2.0.0')]
+    public function record_file(string $file, mixed $format, mixed $escape_digits = '', mixed $timeout = -1, mixed $offset = null, mixed $beep = false, mixed $silence = null): array
+    {
+        return $this->recordFile($file, $format, $escape_digits, $timeout, $offset, $beep, $silence);
+    }
+
+    /**
      * Say a given character string, returning early if any of the given DTMF digits are received on the channel.
      *
      * @link https://www.voip-info.org/say-alpha
      *
      * @param  string  $escape_digits
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function say_alpha(string $text, $escape_digits = ''): array
+    public function sayAlpha(string $text, mixed $escape_digits = ''): array
     {
         return $this->evaluate(sprintf('SAY ALPHA %s "%s"', $text, $escape_digits));
+    }
+
+    /**
+     * @deprecated Use sayAlpha() instead
+     */
+    #[\Deprecated(message: 'Use sayAlpha() instead', since: '2.0.0')]
+    public function say_alpha(string $text, mixed $escape_digits = ''): array
+    {
+        return $this->sayAlpha($text, $escape_digits);
     }
 
     /**
@@ -457,12 +553,21 @@ class Agi
      *
      * @param  int  $digits
      * @param  string  $escape_digits
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function say_digits($digits, $escape_digits = ''): array
+    public function sayDigits(mixed $digits, mixed $escape_digits = ''): array
     {
         return $this->evaluate(sprintf('SAY DIGITS %d "%s"', $digits, $escape_digits));
+    }
+
+    /**
+     * @deprecated Use sayDigits() instead
+     */
+    #[\Deprecated(message: 'Use sayDigits() instead', since: '2.0.0')]
+    public function say_digits(mixed $digits, mixed $escape_digits = ''): array
+    {
+        return $this->sayDigits($digits, $escape_digits);
     }
 
     /**
@@ -472,12 +577,21 @@ class Agi
      *
      * @param  int  $number
      * @param  string  $escape_digits
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function say_number($number, $escape_digits = ''): array
+    public function sayNumber(mixed $number, mixed $escape_digits = ''): array
     {
         return $this->evaluate(sprintf('SAY NUMBER %d "%s"', $number, $escape_digits));
+    }
+
+    /**
+     * @deprecated Use sayNumber() instead
+     */
+    #[\Deprecated(message: 'Use sayNumber() instead', since: '2.0.0')]
+    public function say_number(mixed $number, mixed $escape_digits = ''): array
+    {
+        return $this->sayNumber($number, $escape_digits);
     }
 
     /**
@@ -486,12 +600,21 @@ class Agi
      * @link http://www.voip-info.org/wiki-say+phonetic
      *
      * @param  string  $escape_digits
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function say_phonetic(string $text, $escape_digits = ''): array
+    public function sayPhonetic(string $text, mixed $escape_digits = ''): array
     {
         return $this->evaluate(sprintf('SAY PHONETIC %s "%s"', $text, $escape_digits));
+    }
+
+    /**
+     * @deprecated Use sayPhonetic() instead
+     */
+    #[\Deprecated(message: 'Use sayPhonetic() instead', since: '2.0.0')]
+    public function say_phonetic(string $text, mixed $escape_digits = ''): array
+    {
+        return $this->sayPhonetic($text, $escape_digits);
     }
 
     /**
@@ -501,16 +624,25 @@ class Agi
      *
      * @param  int  $time  number of seconds elapsed since 00:00:00 on January 1, 1970, Coordinated Universal Time (UTC).
      * @param  string  $escape_digits
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function say_time($time = null, $escape_digits = ''): array
+    public function sayTime(mixed $time = null, mixed $escape_digits = ''): array
     {
         if (is_null($time)) {
             $time = time();
         }
 
         return $this->evaluate(sprintf('SAY TIME %d "%s"', $time, $escape_digits));
+    }
+
+    /**
+     * @deprecated Use sayTime() instead
+     */
+    #[\Deprecated(message: 'Use sayTime() instead', since: '2.0.0')]
+    public function say_time(mixed $time = null, mixed $escape_digits = ''): array
+    {
+        return $this->sayTime($time, $escape_digits);
     }
 
     /**
@@ -521,12 +653,21 @@ class Agi
      * @link http://www.voip-info.org/wiki-send+image
      *
      * @param  string  $image  without extension, often in /var/lib/asterisk/images
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if the image is sent or
-     * channel does not support image transmission.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if the image is sent or
+     *               channel does not support image transmission.
      */
-    public function send_image(string $image): array
+    public function sendImage(string $image): array
     {
         return $this->evaluate('SEND IMAGE '.$image);
+    }
+
+    /**
+     * @deprecated Use sendImage() instead
+     */
+    #[\Deprecated(message: 'Use sendImage() instead', since: '2.0.0')]
+    public function send_image(string $image): array
+    {
+        return $this->sendImage($image);
     }
 
     /**
@@ -536,12 +677,21 @@ class Agi
      *
      * @link http://www.voip-info.org/wiki-send+text
      *
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if the text is sent or
-     * channel does not support text transmission.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if the text is sent or
+     *               channel does not support text transmission.
      */
-    public function send_text(string $text): array
+    public function sendText(string $text): array
     {
         return $this->evaluate(sprintf('SEND TEXT "%s"', $text));
+    }
+
+    /**
+     * @deprecated Use sendText() instead
+     */
+    #[\Deprecated(message: 'Use sendText() instead', since: '2.0.0')]
+    public function send_text(string $text): array
+    {
+        return $this->sendText($text);
     }
 
     /**
@@ -553,11 +703,20 @@ class Agi
      * @link http://www.voip-info.org/wiki-set+autohangup
      *
      * @param  int  $time  until automatic hangup
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function set_autohangup($time = 0): array
+    public function setAutohangup(mixed $time = 0): array
     {
         return $this->evaluate('SET AUTOHANGUP '.$time);
+    }
+
+    /**
+     * @deprecated Use setAutohangup() instead
+     */
+    #[\Deprecated(message: 'Use setAutohangup() instead', since: '2.0.0')]
+    public function set_autohangup(mixed $time = 0): array
+    {
+        return $this->setAutohangup($time);
     }
 
     /**
@@ -571,11 +730,20 @@ class Agi
      *                       you can omit it. If the name contains no spaces you can omit the double quotes around it. The number must follow the name
      *                       immediately; don't put a space between them. The angle brackets around the number are necessary; if you omit them the
      *                       number will be considered to be part of the name.
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function set_callerid(string $cid): array
+    public function setCallerId(string $cid): array
     {
         return $this->evaluate('SET CALLERID '.$cid);
+    }
+
+    /**
+     * @deprecated Use setCallerId() instead
+     */
+    #[\Deprecated(message: 'Use setCallerId() instead', since: '2.0.0')]
+    public function set_callerid(string $cid): array
+    {
+        return $this->setCallerId($cid);
     }
 
     /**
@@ -589,7 +757,7 @@ class Agi
      *
      * @link http://www.voip-info.org/wiki-set+context
      *
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
     public function set_context(string $context): array
     {
@@ -607,11 +775,20 @@ class Agi
      *
      * @link http://www.voip-info.org/wiki-set+extension
      *
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function set_extension(string $extension): array
+    public function setExtension(string $extension): array
     {
         return $this->evaluate('SET EXTENSION '.$extension);
+    }
+
+    /**
+     * @deprecated Use setExtension() instead
+     */
+    #[\Deprecated(message: 'Use setExtension() instead', since: '2.0.0')]
+    public function set_extension(string $extension): array
+    {
+        return $this->setExtension($extension);
     }
 
     /**
@@ -621,13 +798,22 @@ class Agi
      *
      * @param  bool  $enabled
      * @param  string  $class
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function set_music($enabled = true, $class = ''): array
+    public function setMusic(mixed $enabled = true, mixed $class = ''): array
     {
         $enabled = ($enabled) ? 'ON' : 'OFF';
 
         return $this->evaluate(sprintf('SET MUSIC %s %s', $enabled, $class));
+    }
+
+    /**
+     * @deprecated Use setMusic() instead
+     */
+    #[\Deprecated(message: 'Use setMusic() instead', since: '2.0.0')]
+    public function set_music(mixed $enabled = true, mixed $class = ''): array
+    {
+        return $this->setMusic($enabled, $class);
     }
 
     /**
@@ -639,11 +825,20 @@ class Agi
      * @link http://www.voip-info.org/wiki-set+priority
      *
      * @param  int  $priority
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function set_priority($priority): array
+    public function setPriority(mixed $priority): array
     {
         return $this->evaluate('SET PRIORITY '.$priority);
+    }
+
+    /**
+     * @deprecated Use setPriority() instead
+     */
+    #[\Deprecated(message: 'Use setPriority() instead', since: '2.0.0')]
+    public function set_priority(mixed $priority): array
+    {
+        return $this->setPriority($priority);
     }
 
     /**
@@ -658,13 +853,22 @@ class Agi
      *
      * @param  string  $variable  is case sensitive
      * @param  string  $value
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function set_variable(string $variable, $value): array
+    public function setVariable(string $variable, mixed $value): array
     {
         $value = str_replace("\n", '\n', addslashes($value));
 
         return $this->evaluate(sprintf('SET VARIABLE %s "%s"', $variable, $value));
+    }
+
+    /**
+     * @deprecated Use setVariable() instead
+     */
+    #[\Deprecated(message: 'Use setVariable() instead', since: '2.0.0')]
+    public function set_variable(string $variable, mixed $value): array
+    {
+        return $this->setVariable($variable, $value);
     }
 
     /**
@@ -679,12 +883,21 @@ class Agi
      * @param  string  $filename  without extension, often in /var/lib/asterisk/sounds
      * @param  string  $escape_digits
      * @param  int  $offset
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function stream_file(string $filename, $escape_digits = '', $offset = 0): array
+    public function streamFile(string $filename, mixed $escape_digits = '', mixed $offset = 0): array
     {
         return $this->evaluate(sprintf('STREAM FILE %s "%s" %d', $filename, $escape_digits, $offset));
+    }
+
+    /**
+     * @deprecated Use streamFile() instead
+     */
+    #[\Deprecated(message: 'Use streamFile() instead', since: '2.0.0')]
+    public function stream_file(string $filename, mixed $escape_digits = '', mixed $offset = 0): array
+    {
+        return $this->streamFile($filename, $escape_digits, $offset);
     }
 
     /**
@@ -693,11 +906,20 @@ class Agi
      * @link http://www.voip-info.org/wiki-tdd+mode
      *
      * @param  string  $setting  can be on, off or mate
-     * @return array, see evaluate for return information. ['result'] is 1 on sucess, 0 if the channel is not TDD capable.
+     * @return array see evaluate for return information. ['result'] is 1 on sucess, 0 if the channel is not TDD capable.
      */
-    public function tdd_mode(string $setting): array
+    public function tddMode(string $setting): array
     {
         return $this->evaluate('TDD MODE '.$setting);
+    }
+
+    /**
+     * @deprecated Use tddMode() instead
+     */
+    #[\Deprecated(message: 'Use tddMode() instead', since: '2.0.0')]
+    public function tdd_mode(string $setting): array
+    {
+        return $this->tddMode($setting);
     }
 
     /**
@@ -714,10 +936,11 @@ class Agi
      *
      * @param  string  $message
      * @param  int  $level  from 1 to 4
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function verbose($message, $level = 1)
+    public function verbose(mixed $message, mixed $level = 1): array
     {
+        $ret = ['code' => 0, 'result' => 0, 'data' => ''];
         foreach (explode("\n", str_replace("\r\n", "\n", print_r($message, true))) as $msg) {
             @syslog(LOG_WARNING, $msg);
             $ret = $this->evaluate(sprintf('VERBOSE "%s" %d', $msg, $level));
@@ -732,12 +955,21 @@ class Agi
      * @link http://www.voip-info.org/wiki-wait+for+digit
      *
      * @param  int  $timeout  in millisecons. Use -1 for the timeout value if you want the call to wait indefinitely.
-     * @return array, see evaluate for return information. ['result'] is 0 if wait completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is 0 if wait completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function wait_for_digit($timeout = -1): array
+    public function waitForDigit(mixed $timeout = -1): array
     {
         return $this->evaluate('WAIT FOR DIGIT '.$timeout);
+    }
+
+    /**
+     * @deprecated Use waitForDigit() instead
+     */
+    #[\Deprecated(message: 'Use waitForDigit() instead', since: '2.0.0')]
+    public function wait_for_digit(mixed $timeout = -1): array
+    {
+        return $this->waitForDigit($timeout);
     }
 
     // *********************************************************************************************************
@@ -756,33 +988,60 @@ class Agi
      * @link http://www.dynx.net/ASTERISK/AGI/ccard/agi-ccard.agi
      *
      * @param  int  $seconds  allowed, 0 disables timeout
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function exec_absolutetimeout(int $seconds = 0): array
+    public function execAbsoluteTimeout(int $seconds = 0): array
     {
         return $this->exec('AbsoluteTimeout', $seconds);
+    }
+
+    /**
+     * @deprecated Use execAbsoluteTimeout() instead
+     */
+    #[\Deprecated(message: 'Use execAbsoluteTimeout() instead', since: '2.0.0')]
+    public function exec_absolutetimeout(int $seconds = 0): array
+    {
+        return $this->execAbsoluteTimeout($seconds);
     }
 
     /**
      * Executes an AGI compliant application.
      *
      * @param  string  $args
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or if application requested hangup, or 0 on non-hangup exit.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or if application requested hangup, or 0 on non-hangup exit.
      */
-    public function exec_agi(string $command, $args): array
+    public function execAgi(string $command, mixed $args): array
     {
         return $this->exec('AGI '.$command, $args);
+    }
+
+    /**
+     * @deprecated Use execAgi() instead
+     */
+    #[\Deprecated(message: 'Use execAgi() instead', since: '2.0.0')]
+    public function exec_agi(string $command, mixed $args): array
+    {
+        return $this->execAgi($command, $args);
     }
 
     /**
      * Set Language.
      *
      * @param  string  $language  code
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function exec_setlanguage(string $language = 'en'): array
+    public function execSetLanguage(string $language = 'en'): array
     {
         return $this->exec('Set', 'CHANNEL(language)='.$language);
+    }
+
+    /**
+     * @deprecated Use execSetLanguage() instead
+     */
+    #[\Deprecated(message: 'Use execSetLanguage() instead', since: '2.0.0')]
+    public function exec_setlanguage(string $language = 'en'): array
+    {
+        return $this->execSetLanguage($language);
     }
 
     /**
@@ -791,11 +1050,20 @@ class Agi
      * Note: to retrieve the result, use
      *   get_variable('ENUM');
      *
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function exec_enumlookup($exten): array
+    public function execEnumLookup(mixed $exten): array
     {
         return $this->exec('EnumLookup', $exten);
+    }
+
+    /**
+     * @deprecated Use execEnumLookup() instead
+     */
+    #[\Deprecated(message: 'Use execEnumLookup() instead', since: '2.0.0')]
+    public function exec_enumlookup(mixed $exten): array
+    {
+        return $this->execEnumLookup($exten);
     }
 
     /**
@@ -812,11 +1080,20 @@ class Agi
      * @param  int  $timeout
      * @param  string  $options
      * @param  string  $url
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function exec_dial(string $type, $identifier, $timeout = null, $options = null, $url = null): array
+    public function execDial(string $type, mixed $identifier, mixed $timeout = null, mixed $options = null, mixed $url = null): array
     {
         return $this->exec('Dial', trim(sprintf('%s/%s', $type, $identifier).$this->option_delim.$timeout.$this->option_delim.$options.$this->option_delim.$url, $this->option_delim));
+    }
+
+    /**
+     * @deprecated Use execDial() instead
+     */
+    #[\Deprecated(message: 'Use execDial() instead', since: '2.0.0')]
+    public function exec_dial(string $type, mixed $identifier, mixed $timeout = null, mixed $options = null, mixed $url = null): array
+    {
+        return $this->execDial($type, $identifier, $timeout, $options, $url);
     }
 
     /**
@@ -827,11 +1104,20 @@ class Agi
      *
      * @param  string  $b;
      * @param  string  $c;
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function exec_goto(string $a, $b = null, $c = null): array
+    public function execGoto(string $a, mixed $b = null, mixed $c = null): array
     {
         return $this->exec('Goto', trim($a.$this->option_delim.$b.$this->option_delim.$c, $this->option_delim));
+    }
+
+    /**
+     * @deprecated Use execGoto() instead
+     */
+    #[\Deprecated(message: 'Use execGoto() instead', since: '2.0.0')]
+    public function exec_goto(string $a, mixed $b = null, mixed $c = null): array
+    {
+        return $this->execGoto($a, $b, $c);
     }
 
     // *********************************************************************************************************
@@ -844,10 +1130,10 @@ class Agi
      * @link http://www.voip-info.org/wiki-say+digits
      *
      * @param  int  $digits
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function fastpass_say_digits(string &$buffer, $digits, ?string $escape_digits = ''): array
+    public function fastpassSayDigits(string &$buffer, mixed $digits, ?string $escape_digits = ''): array
     {
         $proceed = false;
         if ($escape_digits != '' && $buffer !== '' && ! strpos(chr(255).$escape_digits, $buffer[strlen($buffer) - 1])) {
@@ -855,7 +1141,7 @@ class Agi
         }
 
         if ($buffer === '' || $proceed) {
-            $res = $this->say_digits($digits, $escape_digits);
+            $res = $this->sayDigits($digits, $escape_digits);
             if ($res['code'] == Constants::AGIRES_OK && $res['result'] > 0) {
                 $buffer .= chr($res['result']);
             }
@@ -864,6 +1150,15 @@ class Agi
         }
 
         return ['code' => Constants::AGIRES_OK, 'result' => ord($buffer[strlen($buffer) - 1])];
+    }
+
+    /**
+     * @deprecated Use fastpassSayDigits() instead
+     */
+    #[\Deprecated(message: 'Use fastpassSayDigits() instead', since: '2.0.0')]
+    public function fastpass_say_digits(string &$buffer, mixed $digits, ?string $escape_digits = ''): array
+    {
+        return $this->fastpassSayDigits($buffer, $digits, $escape_digits);
     }
 
     /**
@@ -873,10 +1168,10 @@ class Agi
      * @link http://www.voip-info.org/wiki-say+number
      *
      * @param  int  $number
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function fastpass_say_number(string &$buffer, $number, ?string $escape_digits = ''): array
+    public function fastpassSayNumber(string &$buffer, mixed $number, ?string $escape_digits = ''): array
     {
         $proceed = false;
         if ($escape_digits != '' && $buffer !== '' && ! strpos(chr(255).$escape_digits, $buffer[strlen($buffer) - 1])) {
@@ -884,7 +1179,7 @@ class Agi
         }
 
         if ($buffer === '' || $proceed) {
-            $res = $this->say_number($number, $escape_digits);
+            $res = $this->sayNumber($number, $escape_digits);
             if ($res['code'] == Constants::AGIRES_OK && $res['result'] > 0) {
                 $buffer .= chr($res['result']);
             }
@@ -896,15 +1191,24 @@ class Agi
     }
 
     /**
+     * @deprecated Use fastpassSayNumber() instead
+     */
+    #[\Deprecated(message: 'Use fastpassSayNumber() instead', since: '2.0.0')]
+    public function fastpass_say_number(string &$buffer, mixed $number, ?string $escape_digits = ''): array
+    {
+        return $this->fastpassSayNumber($buffer, $number, $escape_digits);
+    }
+
+    /**
      * Say the given character string, returning early if any of the given DTMF escape digits are received on the channel.
      * Return early if $buffer is adequate for request.
      *
      * @link http://www.voip-info.org/wiki-say+phonetic
      *
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function fastpass_say_phonetic(string &$buffer, string $text, ?string $escape_digits = ''): array
+    public function fastpassSayPhonetic(string &$buffer, string $text, ?string $escape_digits = ''): array
     {
         $proceed = false;
         if ($escape_digits != '' && $buffer !== '' && ! strpos(chr(255).$escape_digits, $buffer[strlen($buffer) - 1])) {
@@ -912,7 +1216,7 @@ class Agi
         }
 
         if ($buffer === '' || $proceed) {
-            $res = $this->say_phonetic($text, $escape_digits);
+            $res = $this->sayPhonetic($text, $escape_digits);
             if ($res['code'] == Constants::AGIRES_OK && $res['result'] > 0) {
                 $buffer .= chr($res['result']);
             }
@@ -921,6 +1225,15 @@ class Agi
         }
 
         return ['code' => Constants::AGIRES_OK, 'result' => ord($buffer[strlen($buffer) - 1])];
+    }
+
+    /**
+     * @deprecated Use fastpassSayPhonetic() instead
+     */
+    #[\Deprecated(message: 'Use fastpassSayPhonetic() instead', since: '2.0.0')]
+    public function fastpass_say_phonetic(string &$buffer, string $text, ?string $escape_digits = ''): array
+    {
+        return $this->fastpassSayPhonetic($buffer, $text, $escape_digits);
     }
 
     /**
@@ -930,10 +1243,10 @@ class Agi
      * @link http://www.voip-info.org/wiki-say+time
      *
      * @param  int  $time  number of seconds elapsed since 00:00:00 on January 1, 1970, Coordinated Universal Time (UTC).
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function fastpass_say_time(string &$buffer, $time = null, ?string $escape_digits = ''): array
+    public function fastpassSayTime(string &$buffer, mixed $time = null, ?string $escape_digits = ''): array
     {
         $proceed = false;
         if ($escape_digits != '' && $buffer !== '' && ! strpos(chr(255).$escape_digits, $buffer[strlen($buffer) - 1])) {
@@ -941,7 +1254,7 @@ class Agi
         }
 
         if ($buffer === '' || $proceed) {
-            $res = $this->say_time($time, $escape_digits);
+            $res = $this->sayTime($time, $escape_digits);
             if ($res['code'] == Constants::AGIRES_OK && $res['result'] > 0) {
                 $buffer .= chr($res['result']);
             }
@@ -950,6 +1263,15 @@ class Agi
         }
 
         return ['code' => Constants::AGIRES_OK, 'result' => ord($buffer[strlen($buffer) - 1])];
+    }
+
+    /**
+     * @deprecated Use fastpassSayTime() instead
+     */
+    #[\Deprecated(message: 'Use fastpassSayTime() instead', since: '2.0.0')]
+    public function fastpass_say_time(string &$buffer, mixed $time = null, ?string $escape_digits = ''): array
+    {
+        return $this->fastpassSayTime($buffer, $time, $escape_digits);
     }
 
     /**
@@ -962,10 +1284,10 @@ class Agi
      *
      * @param  string  $filename  without extension, often in /var/lib/asterisk/sounds
      * @param  int  $offset
-     * @return array, see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
-     * digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
+     * @return array see evaluate for return information. ['result'] is -1 on hangup or error, 0 if playback completes with no
+     *               digit received, otherwise a decimal value of the DTMF tone.  Use chr() to convert to ASCII.
      */
-    public function fastpass_stream_file(string &$buffer, string $filename, ?string $escape_digits = '', $offset = 0): array
+    public function fastpassStreamFile(string &$buffer, string $filename, ?string $escape_digits = '', mixed $offset = 0): array
     {
         $proceed = false;
         if ($escape_digits != '' && $buffer !== '' && ! strpos(chr(255).$escape_digits, $buffer[strlen($buffer) - 1])) {
@@ -985,6 +1307,15 @@ class Agi
     }
 
     /**
+     * @deprecated Use fastpassStreamFile() instead
+     */
+    #[\Deprecated(message: 'Use fastpassStreamFile() instead', since: '2.0.0')]
+    public function fastpass_stream_file(string &$buffer, string $filename, ?string $escape_digits = '', mixed $offset = 0): array
+    {
+        return $this->fastpassStreamFile($buffer, $filename, $escape_digits, $offset);
+    }
+
+    /**
      * Use festival to read text.
      * Return early if $buffer is adequate for request.
      *
@@ -992,9 +1323,9 @@ class Agi
      *
      * @param  string  $text
      * @param  int  $frequency
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function fastpass_text2wav(string &$buffer, $text, ?string $escape_digits = '', $frequency = 8000): array
+    public function fastpassTextToWav(string &$buffer, mixed $text, ?string $escape_digits = '', mixed $frequency = 8000): array
     {
         $proceed = false;
         if ($escape_digits != '' && $buffer !== '' && ! strpos(chr(255).$escape_digits, $buffer[strlen($buffer) - 1])) {
@@ -1002,7 +1333,7 @@ class Agi
         }
 
         if ($buffer === '' || $proceed) {
-            $res = $this->text2wav($text, $escape_digits, $frequency);
+            $res = $this->textToWav($text, $escape_digits, $frequency);
             if ($res['code'] == Constants::AGIRES_OK && $res['result'] > 0) {
                 $buffer .= chr($res['result']);
             }
@@ -1014,6 +1345,15 @@ class Agi
     }
 
     /**
+     * @deprecated Use fastpassTextToWav() instead
+     */
+    #[\Deprecated(message: 'Use fastpassTextToWav() instead', since: '2.0.0')]
+    public function fastpass_text2wav(string &$buffer, mixed $text, ?string $escape_digits = '', mixed $frequency = 8000): array
+    {
+        return $this->fastpassTextToWav($buffer, $text, $escape_digits, $frequency);
+    }
+
+    /**
      * Use Cepstral Swift to read text.
      * Return early if $buffer is adequate for request.
      *
@@ -1021,9 +1361,9 @@ class Agi
      *
      * @param  string  $text
      * @param  int  $frequency
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function fastpass_swift(string &$buffer, $text, ?string $escape_digits = '', $frequency = 8000, $voice = null): array
+    public function fastpassSwift(string &$buffer, mixed $text, ?string $escape_digits = '', mixed $frequency = 8000, mixed $voice = null): array
     {
         $proceed = false;
         if ($escape_digits != '' && $buffer !== '' && ! strpos(chr(255).$escape_digits, $buffer[strlen($buffer) - 1])) {
@@ -1043,14 +1383,23 @@ class Agi
     }
 
     /**
+     * @deprecated Use fastpassSwift() instead
+     */
+    #[\Deprecated(message: 'Use fastpassSwift() instead', since: '2.0.0')]
+    public function fastpass_swift(string &$buffer, mixed $text, ?string $escape_digits = '', mixed $frequency = 8000, mixed $voice = null): array
+    {
+        return $this->fastpassSwift($buffer, $text, $escape_digits, $frequency, $voice);
+    }
+
+    /**
      * Say Puncutation in a string.
      * Return early if $buffer is adequate for request.
      *
      * @param  string  $text
      * @param  int  $frequency
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function fastpass_say_punctuation(string &$buffer, $text, ?string $escape_digits = '', $frequency = 8000): array
+    public function fastpassSayPunctuation(string &$buffer, mixed $text, ?string $escape_digits = '', mixed $frequency = 8000): array
     {
         $proceed = false;
         if ($escape_digits != '' && $buffer !== '' && ! strpos(chr(255).$escape_digits, $buffer[strlen($buffer) - 1])) {
@@ -1058,7 +1407,7 @@ class Agi
         }
 
         if ($buffer === '' || $proceed) {
-            $res = $this->say_punctuation($text, $escape_digits, $frequency);
+            $res = $this->sayPunctuation($text, $escape_digits, $frequency);
             if ($res['code'] == Constants::AGIRES_OK && $res['result'] > 0) {
                 $buffer .= chr($res['result']);
             }
@@ -1067,6 +1416,15 @@ class Agi
         }
 
         return ['code' => Constants::AGIRES_OK, 'result' => ord($buffer[strlen($buffer) - 1])];
+    }
+
+    /**
+     * @deprecated Use fastpassSayPunctuation() instead
+     */
+    #[\Deprecated(message: 'Use fastpassSayPunctuation() instead', since: '2.0.0')]
+    public function fastpass_say_punctuation(string &$buffer, mixed $text, ?string $escape_digits = '', mixed $frequency = 8000): array
+    {
+        return $this->fastpassSayPunctuation($buffer, $text, $escape_digits, $frequency);
     }
 
     /**
@@ -1102,11 +1460,11 @@ class Agi
      * @param  string  $filename  file to play. Do not include file extension.
      * @param  int  $timeout  milliseconds
      * @param  int  $max_digits
-     * @return array, see evaluate for return information. ['result'] holds the digits and ['data'] holds the timeout if present.
+     * @return array see evaluate for return information. ['result'] holds the digits and ['data'] holds the timeout if present.
      *
      * This differs from other commands with return DTMF as numbers representing ASCII characters.
      */
-    public function fastpass_get_data(string &$buffer, string $filename, $timeout = null, $max_digits = null): array
+    public function fastpassGetData(string &$buffer, string $filename, mixed $timeout = null, mixed $max_digits = null): array
     {
         if (is_null($max_digits) || strlen($buffer) < $max_digits) {
             if ($buffer === '') {
@@ -1119,7 +1477,7 @@ class Agi
             }
 
             while (is_null($max_digits) || strlen($buffer) < $max_digits) {
-                $res = $this->wait_for_digit();
+                $res = $this->waitForDigit();
                 if ($res['code'] != Constants::AGIRES_OK) {
                     return $res;
                 }
@@ -1133,6 +1491,15 @@ class Agi
         }
 
         return ['code' => Constants::AGIRES_OK, 'result' => $buffer];
+    }
+
+    /**
+     * @deprecated Use fastpassGetData() instead
+     */
+    #[\Deprecated(message: 'Use fastpassGetData() instead', since: '2.0.0')]
+    public function fastpass_get_data(string &$buffer, string $filename, mixed $timeout = null, mixed $max_digits = null): array
+    {
+        return $this->fastpassGetData($buffer, $filename, $timeout, $max_digits);
     }
 
     // *********************************************************************************************************
@@ -1150,7 +1517,7 @@ class Agi
      *                          '*'=>'*Press star for help');
      * @return mixed key pressed on sucess, -1 on failure
      */
-    public function menu($choices, $timeout = 2000)
+    public function menu(mixed $choices, mixed $timeout = 2000): mixed
     {
         $keys = implode('', array_keys($choices));
         $choice = null;
@@ -1187,11 +1554,11 @@ class Agi
      *
      * @param  string  $priority
      */
-    public function setContext(string $context, string $extension = 's', $priority = 1): void
+    public function setContext(string $context, string $extension = 's', int|string $priority = 1): void
     {
         $this->set_context($context);
         $this->set_extension($extension);
-        $this->set_priority($priority);
+        $this->set_priority((int) $priority);
     }
 
     /**
@@ -1202,10 +1569,10 @@ class Agi
      *
      * "name" <proto:user@server:port>
      *
-     * @param  string  $callerid
-     * @return array('Name'=>$name, 'Number'=>$number)
+     * @param  string|null  $callerid
+     * @return array<string, string>
      */
-    public function parse_callerid($callerid = null): array
+    public function parseCallerId(mixed $callerid = null): array
     {
         if (is_null($callerid)) {
             $callerid = $this->request['agi_callerid'];
@@ -1243,6 +1610,15 @@ class Agi
     }
 
     /**
+     * @deprecated Use parseCallerId() instead
+     */
+    #[\Deprecated(message: 'Use parseCallerId() instead', since: '2.0.0')]
+    public function parse_callerid(mixed $callerid = null): array
+    {
+        return $this->parseCallerId($callerid);
+    }
+
+    /**
      * Use festival to read text.
      *
      * @example examples/dtmf.php Get DTMF tones from the user and say the digits
@@ -1254,10 +1630,10 @@ class Agi
      * @param  string  $text
      * @param  string  $escape_digits
      * @param  int  $frequency
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      * @return mixed[]
      */
-    public function text2wav($text, $escape_digits = '', $frequency = 8000): array
+    public function textToWav(mixed $text, mixed $escape_digits = '', mixed $frequency = 8000): array
     {
         $text = trim($text);
         if ($text === '') {
@@ -1298,6 +1674,15 @@ class Agi
     }
 
     /**
+     * @deprecated Use textToWav() instead
+     */
+    #[\Deprecated(message: 'Use textToWav() instead', since: '2.0.0')]
+    public function text2wav(mixed $text, mixed $escape_digits = '', mixed $frequency = 8000): array
+    {
+        return $this->textToWav($text, $escape_digits, $frequency);
+    }
+
+    /**
      * Use Cepstral Swift to read text.
      *
      * @link http://www.cepstral.com/
@@ -1305,10 +1690,10 @@ class Agi
      * @param  string  $text
      * @param  string  $escape_digits
      * @param  int  $frequency
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      * @return mixed[]
      */
-    public function swift($text, $escape_digits = '', $frequency = 8000, $voice = null): array
+    public function swift(mixed $text, mixed $escape_digits = '', mixed $frequency = 8000, mixed $voice = null): array
     {
         $text = trim($text);
         if ($text === '') {
@@ -1358,7 +1743,7 @@ class Agi
      *
      * @example examples/input.php Get text input from the user and say it back
      */
-    public function text_input($mode = 'NUMERIC'): string
+    public function textInput(mixed $mode = 'NUMERIC'): string
     {
         $alpha = ['k0' => ' ', 'k00' => ',', 'k000' => '.', 'k0000' => '?', 'k00000' => '0',
             'k1' => '!', 'k11' => ':', 'k111' => ';', 'k1111' => '#', 'k11111' => '1',
@@ -1422,10 +1807,19 @@ class Agi
                 }
             }
 
-            $this->say_punctuation($text);
+            $this->sayPunctuation($text);
         } while (str_ends_with((string) $result['result'], '**'));
 
         return $text;
+    }
+
+    /**
+     * @deprecated Use textInput() instead
+     */
+    #[\Deprecated(message: 'Use textInput() instead', since: '2.0.0')]
+    public function text_input(mixed $mode = 'NUMERIC'): string
+    {
+        return $this->textInput($mode);
     }
 
     /**
@@ -1434,9 +1828,9 @@ class Agi
      * @param  string  $text
      * @param  string  $escape_digits
      * @param  int  $frequency
-     * @return array, see evaluate for return information.
+     * @return array see evaluate for return information.
      */
-    public function say_punctuation($text, $escape_digits = '', $frequency = 8000): array
+    public function sayPunctuation(mixed $text, mixed $escape_digits = '', mixed $frequency = 8000): array
     {
         $ret = '';
         for ($i = 0; $i < strlen($text); $i++) {
@@ -1511,13 +1905,22 @@ class Agi
             }
         }
 
-        return $this->text2wav($ret, $escape_digits, $frequency);
+        return $this->textToWav($ret, $escape_digits, $frequency);
+    }
+
+    /**
+     * @deprecated Use sayPunctuation() instead
+     */
+    #[\Deprecated(message: 'Use sayPunctuation() instead', since: '2.0.0')]
+    public function say_punctuation(mixed $text, mixed $escape_digits = '', mixed $frequency = 8000): array
+    {
+        return $this->sayPunctuation($text, $escape_digits, $frequency);
     }
 
     /**
      * Create a new AgiAsteriskManager.
      */
-    public function new_AsteriskManager(): AgiAsteriskManager
+    public function newAsteriskManager(): AgiAsteriskManager
     {
         $this->asmanager = new AgiAsteriskManager(null, $this->config['asmanager'] ?? []);
         $this->asmanager->setPagi($this);
@@ -1525,6 +1928,15 @@ class Agi
         $this->config['asmanager'] = $this->asmanager->config['asmanager'];
 
         return $this->asmanager;
+    }
+
+    /**
+     * @deprecated Use newAsteriskManager() instead
+     */
+    #[\Deprecated(message: 'Use newAsteriskManager() instead', since: '2.0.0')]
+    public function new_AsteriskManager(): AgiAsteriskManager
+    {
+        return $this->newAsteriskManager();
     }
 
     // *********************************************************************************************************
@@ -1537,7 +1949,7 @@ class Agi
      * @param  string  $command
      * @return array ('code'=>$code, 'result'=>$result, 'data'=>$data)
      */
-    public function evaluate($command): array
+    public function evaluate(mixed $command): array
     {
         $broken = ['code' => 500, 'result' => -1, 'data' => ''];
 
@@ -1548,10 +1960,15 @@ class Agi
 
         fflush($this->out);
 
+        // Read result.  Occasionally, a command return a string followed by an extra new line.
+        // When this happens, our script will ignore the new line, but it will still in the
+        // buffer.  So, if we get a blank line, it is probably the result of a previous
+        // command.  We read until we get a valid result or asterisk hangs up.  One offending
+        // command is SEND TEXT.
         $count = 0;
         do {
             $line = fgets($this->in, 4096);
-            if ($line === false) {
+            if ($line === false) { // EOF / channel closed (e.g. run outside Asterisk)
                 return $broken;
             }
 
@@ -1567,14 +1984,22 @@ class Agi
         $ret['code'] = substr($str, 0, 3);
         $str = trim(substr($str, 3));
 
-        if ($str[0] == '-') {
+        if ($str[0] == '-') { // we have a multiline response!
             $count = 0;
             $str = substr($str, 1)."\n";
             $line = fgets($this->in, 4096);
-            while ($line !== false && substr($line, 0, 3) != $ret['code'] && $count < 5) {
+            if ($line === false) { // channel closed mid multiline response
+                return $broken;
+            }
+
+            while (substr($line, 0, 3) != $ret['code'] && $count < 5) {
                 $str .= $line;
                 $line = fgets($this->in, 4096);
-                $count = ($line !== false && trim($line) === '') ? $count + 1 : 0;
+                if ($line === false) {
+                    return $broken;
+                }
+
+                $count = (trim($line) === '') ? $count + 1 : 0;
             }
 
             if ($count >= 5) {
@@ -1630,7 +2055,7 @@ class Agi
      * @param  string  $str
      * @param  int  $vbl  verbose level
      */
-    public function conlog($str, $vbl = 1): void
+    public function conlog(mixed $str, mixed $vbl = 1): void
     {
         static $busy = false;
 
@@ -1649,7 +2074,7 @@ class Agi
      * @param  string  $checkpath  path to check
      * @return string the path to the command
      */
-    public function which($cmd, $checkpath = null): string|false
+    public function which(mixed $cmd, mixed $checkpath = null): string|false
     {
         if (is_null($checkpath)) {
             $chpath = getenv('PATH');
@@ -1676,7 +2101,7 @@ class Agi
      * @param  string  $folder
      * @param  int  $perms
      */
-    public function make_folder($folder, $perms = 0755): bool
+    public function makeFolder(mixed $folder, mixed $perms = 0755): bool
     {
         $f = explode(DIRECTORY_SEPARATOR, $folder);
         $base = '';
@@ -1691,6 +2116,15 @@ class Agi
         }
 
         return true;
+    }
+
+    /**
+     * @deprecated Use makeFolder() instead
+     */
+    #[\Deprecated(message: 'Use makeFolder() instead', since: '2.0.0')]
+    public function make_folder(mixed $folder, mixed $perms = 0755): bool
+    {
+        return $this->makeFolder($folder, $perms);
     }
 }
 
@@ -1761,7 +2195,7 @@ function phpagi_error_handler(int $level, string $message, string $file, int $li
         $ret = '';
         for ($i = 0; $i < strlen($messageBody); $i++) {
             $c = ord($messageBody[$i]);
-            if (in_array($c, [10, 13, 9])) {
+            if (in_array($c, [10, 13, 9], true)) {
                 $ret .= $messageBody[$i];
             } elseif ($c < 16) {
                 $ret .= '\\x0'.dechex($c);
