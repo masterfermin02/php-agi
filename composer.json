@@ -4,6 +4,12 @@
   "keywords": ["phpagi", "asterisk", "agi", "voip", "fastagi", "ami", "ivr", "callcenter", "telephony"],
   "homepage": "https://fperdomo.dev",
   "license": "MIT",
+  "funding": [
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/masterfermin02"
+    }
+  ],
   "authors": [
     {
       "name": "Fermin Perdomo",

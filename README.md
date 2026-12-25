@@ -367,6 +367,10 @@ Contributions are welcome. Suggested workflow:
 
 Testing & CI: Ensure compatibility with PHP 8.3+; GitHub Actions or similar CI is recommended.
 
+## Support this project
+
+If this project helps you, you can **[sponsor it on GitHub](https://github.com/sponsors/masterfermin02)**. Need help with VICIdial or Asterisk? See my **[integration and support services](https://fperdomo.dev/vicidial)**.
+
 ## License
 
 This project is released under the GNU Lesser General Public License (LGPL-2.1+), consistent with the original PHPAGI license.
