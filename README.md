@@ -171,7 +171,7 @@ journalctl -u phpagi-fastagi -f
 Dialplan:
 
 ```ini
-exten => 123,1,FastAGI(agi://127.0.0.1:4573/your-script)
+exten => 123,1,AGI(agi://127.0.0.1:4573/your-script)
 
 ```
 
@@ -210,7 +210,7 @@ $dispatcher->handle();
 Configure Asterisk to use FastAGI in `extensions.conf`:
 
 ```ini
-exten => 123,1,FastAGI(agi://your.server.ip:4573/your-script)
+exten => 123,1,AGI(agi://your.server.ip:4573/your-script)
 ```
 
 #### FastAGI Example
@@ -339,7 +339,7 @@ php examples/ami/ping.php
 php examples/fastagi/server.php
 
 # In extensions.conf:
-# exten => 123,1,FastAGI(agi://127.0.0.1:4573/your-script)
+# exten => 123,1,AGI(agi://127.0.0.1:4573/your-script)
 ```
 
 ## Directory layout

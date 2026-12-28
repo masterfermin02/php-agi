@@ -17,7 +17,7 @@ use Fperdomo\PhpAgi\FastAgiDispatcher;
  *   php server.php
  *
  * In Asterisk dialplan (extensions.conf):
- *   exten => 123,1,FastAGI(agi://127.0.0.1:4573/your-script)
+ *   exten => 123,1,AGI(agi://127.0.0.1:4573/your-script)
  */
 echo "Starting FastAGI Server...\n";
 echo "Listening on port 4573\n";

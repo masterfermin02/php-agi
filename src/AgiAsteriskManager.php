@@ -140,9 +140,11 @@ class AgiAsteriskManager
         if (isset($r[1]) && ($r[1] == 'Success' || $r[1] == 'Follows')) {
             $m = explode(': ', $msgarr[2] ?? '');
             $msgarr_tmp = $msgarr;
-            $str = array_pop($msgarr);
+            $str = $msgarr[count($msgarr) - 1];
             $lastline = strpos($str, '--END COMMAND--');
             if ($lastline !== false) {
+                // command output, not a "Key: value" field
+                array_pop($msgarr);
                 $parameters['data'] = substr($str, 0, $lastline - 1);
                 // cut '\n' too
             } elseif (isset($m[1]) && $m[1] == 'Command output follows') {

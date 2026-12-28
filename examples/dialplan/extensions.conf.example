@@ -57,12 +57,12 @@ exten => 104,1,NoOp(Call Center Router)
 
 ; Simple FastAGI call
 exten => 200,1,NoOp(FastAGI Example)
- same => n,FastAGI(agi://127.0.0.1:4573/your-script)
+ same => n,AGI(agi://127.0.0.1:4573/your-script)
  same => n,Hangup()
 
 ; FastAGI with error handling
 exten => 201,1,NoOp(FastAGI with Fallback)
- same => n,FastAGI(agi://127.0.0.1:4573/handler)
+ same => n,AGI(agi://127.0.0.1:4573/handler)
  same => n,GotoIf($["${AGIEXITSTATUS}" = "SUCCESS"]?success:failed)
  same => n(success),NoOp(FastAGI completed successfully)
  same => n,Hangup()
@@ -72,7 +72,7 @@ exten => 201,1,NoOp(FastAGI with Fallback)
 
 ; FastAGI to remote server
 exten => 202,1,NoOp(Remote FastAGI)
- same => n,FastAGI(agi://fastagi.example.com:4573/handler)
+ same => n,AGI(agi://fastagi.example.com:4573/handler)
  same => n,Hangup()
 
 ; ============================================================================
