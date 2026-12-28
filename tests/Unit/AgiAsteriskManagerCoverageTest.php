@@ -211,6 +211,17 @@ it('read_one_msg parses a response packet', function () {
         ->and($msg['Message'])->toBe('ok');
 });
 
+it('read_one_msg keeps the last field of a successful response', function () {
+    $probe = new AmiSocketProbe;
+    $probe->socket = amiPair("Response: Success\r\nActionID: X\r\nMessage: Originate successfully queued\r\n\r\n");
+
+    expect($probe->read_one_msg())->toBe([
+        'Response' => 'Success',
+        'ActionID' => 'X',
+        'Message' => 'Originate successfully queued',
+    ]);
+});
+
 it('read_one_msg dispatches an event packet', function () {
     $probe = new AmiSocketProbe;
     $probe->socket = amiPair("Event: TestEvent\r\nKey: val\r\n\r\n");

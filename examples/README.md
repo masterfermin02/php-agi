@@ -31,7 +31,7 @@ php examples/fastagi/server.php
 
 **Dialplan Example:**
 ```ini
-exten => 123,1,FastAGI(agi://127.0.0.1:4573/your-script)
+exten => 123,1,AGI(agi://127.0.0.1:4573/your-script)
 ```
 
 ### 3. AMI (Asterisk Manager Interface)

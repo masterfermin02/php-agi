@@ -85,7 +85,7 @@ php server.php
 
 Add to extensions.conf:
 ```ini
-exten => 2000,1,FastAGI(agi://127.0.0.1:4573/your-script)
+exten => 2000,1,AGI(agi://127.0.0.1:4573/your-script)
  same => n,Hangup()
 ```
 
